@@ -8,6 +8,19 @@
   </head>
   <body>
     <header class="top">
+      <div class="brand-row">
+        <img class="brand-logo" src="../assets/arti-logo.jpg" alt="ARTI Engineering" />
+        <div>
+          <p class="eyebrow">Heat-loss calculation</p>
+          <h1>Cargo tank heat loss</h1>
+        </div>
+      </div>
+      <div class="project-bar">
+        <label>Project name
+          <input id="projectName" type="text" value="Project" />
+        </label>
+        <p id="projectFileStatus" class="file-status hidden"></p>
+      </div>
       <div class="toolbar">
         <nav class="page-nav">
           <a href="index.html">Geometry</a>
@@ -24,19 +37,6 @@
         <div class="btn-row">
           <button type="button" id="btnCalc" class="btn">Calculate</button>
         </div>
-      </div>
-      <div class="brand-row">
-        <img class="brand-logo" src="../assets/arti-logo.jpg" alt="ARTI Engineering" />
-        <div>
-          <p class="eyebrow">Heat-loss calculation</p>
-          <h1>Cargo tank heat loss</h1>
-        </div>
-      </div>
-      <div class="project-bar">
-        <label>Project name
-          <input id="projectName" type="text" value="Project" />
-        </label>
-        <p id="projectFileStatus" class="file-status hidden"></p>
       </div>
     </header>
 
@@ -135,6 +135,18 @@
           <p class="provisional" id="emissivitySource">Emissivity 0.90: BS 5422:2009 surface-emissivity table, as reproduced in Rockwool, The thickness of Rockwool insulation, “Steel, black painted”. The same table gives paint of other colours 0.90, white paint 0.85, and black paint 0.95. Unpainted-steel 0.2 from Pachis is not used. Steel λ = 52 W/mK is the Pachis 2018 p. 38 value and is a provisional default. Salinity 35 g/kg is a provisional default. Seawater properties use Sharqawy, Lienhard and Zubair 2010. The equations used here are applied only for 0 &lt; temperature &lt; 180 °C and 0 &lt; salinity &lt; 150 g/kg. If the entered seawater temperature is below the UNESCO/Millero freezing point, seawater-contact surfaces stop. At salinity 35 the UNESCO table freezing point is −1.922 °C.</p>
         </section>
         <section>
+          <h2>Boiler and heat-up</h2>
+          <p class="hint">Boiler capacity and spare power are empty until entered. A boiler size is not invented. Spare power, if left empty, is boiler capacity minus the voyage heat loss of that cargo. If spare power is entered, that entered value is used. Heat-up time is the sensible heat from the carriage temperature to the unloading temperature, divided by the spare power. Latent heat is not included.</p>
+          <div class="grid-2">
+            <label>Boiler capacity (kW)
+              <input id="boilerCapacityKw" type="number" step="0.1" min="0" />
+            </label>
+            <label>Spare power (kW)
+              <input id="sparePowerKw" type="number" step="0.1" placeholder="optional; otherwise boiler minus voyage loss" />
+            </label>
+          </div>
+        </section>
+        <section>
           <h2>Geometry summary</h2>
           <div id="geomSummary" class="summary"></div>
         </section>
@@ -151,12 +163,22 @@
           <div class="table-wrap"><table id="surfaceTable"></table></div>
           <h3>Warnings and stopped items</h3>
           <ul class="assumptions" id="warningList"></ul>
+          <section id="cargoTemperatures">
+            <h2>Carriage and unloading temperatures</h2>
+            <p class="hint" id="temperatureNote"></p>
+            <div class="table-wrap"><table id="temperatureTable"></table></div>
+          </section>
           <section id="cargoComparison">
             <h2>Comparison of all cargoes</h2>
             <div id="comparisonSummary"></div>
             <h2>Heat loss through each surface</h2>
             <div class="table-wrap"><table id="comparisonTable" class="comparison-table"></table></div>
-            <p class="hint">The temperature below each cargo name is the HeatlossTNO unloading temperature, unless a cargo-specific temperature was entered. A stopped surface or cargo is Unavailable. The highest available value in each column is marked Highest.</p>
+            <p class="hint">The temperature below each cargo name is the unloading temperature used by the comparison, unless a cargo-specific temperature was entered. The comparison uses the current page unloading values. Those values were not silently replaced by an internet range or by TNO 174 M Table I. A stopped surface or cargo is Unavailable. The highest available value in each column is marked Highest.</p>
+          </section>
+          <section id="cargoHeatUp">
+            <h2>Heat-up from carriage to unloading</h2>
+            <p class="hint" id="heatUpNote"></p>
+            <div class="table-wrap"><table id="heatUpTable"></table></div>
           </section>
         </section>
       </main>

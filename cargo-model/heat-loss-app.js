@@ -24,7 +24,7 @@
     return Number(raw);
   }
 
-  const HEAT_IDS = ["draft", "tAir", "tSea", "fill", "tFwd", "tAft", "windSpeed", "shipSpeed", "tCargo", "molassesType", "brix", "palmProduct", "rho", "beta", "viscosityCs", "coilDistanceMm", "emissivity", "lambdaSteel", "salinity"];
+  const HEAT_IDS = ["draft", "tAir", "tSea", "fill", "tFwd", "tAft", "windSpeed", "shipSpeed", "tCargo", "molassesType", "brix", "palmProduct", "rho", "beta", "viscosityCs", "coilDistanceMm", "emissivity", "lambdaSteel", "salinity", "boilerCapacityKw", "sparePowerKw"];
 
   function geometryState() {
     const project = CargoProjectStore.load();
@@ -293,10 +293,10 @@
       }
       if (result.complete) {
         total.textContent = "Tank total: " + fmt(result.totalKw, 2) + " kW";
-      } else total.textContent = "No verified tank total. The partial sum of calculated surfaces is " + fmt(result.partialKw, 2) + " kW; stopped surfaces are shown as 0 kW and are not included.";
+      } else total.textContent = "No verified tank total. The partial sum of calculated surfaces is " + fmt(result.partialKw, 2) + " kW; stopped surfaces are Unavailable and are not included.";
       table.innerHTML = "<thead><tr><th>Surface</th><th>Area m²</th><th>kW</th><th>Status</th></tr></thead><tbody>"
         + result.surfaces.map(function (row) {
-          const q = Number.isFinite(row.qKw) ? fmt(row.qKw, 2) : "0";
+          const q = row.status === "stopped" || !Number.isFinite(row.qKw) ? "Unavailable" : fmt(row.qKw, 2);
           const note = row.reason ? row.status + ": " + row.reason : row.status;
           const phase = row.phase ? " " + row.phase : "";
           const trace = traceHtml(row);
@@ -314,7 +314,52 @@
     warnings.innerHTML = items.map(function (item) { return "<li>" + item + "</li>"; }).join("");
     window.cargoHeatLossResult = result;
     renderComparison(model, draft, fill);
+    renderTemperatures();
+    renderHeatUp(model, draft, fill);
     saveHeatLoss();
+  }
+
+  function renderTemperatures() {
+    const note = document.getElementById("temperatureNote");
+    const table = document.getElementById("temperatureTable");
+    if (!note || !table) return;
+    note.textContent = HeatLossCargoes.TNO_TABLE_I_MISSING + " The calculation keeps the current page carriage and unloading values. Where an internet source disagrees, both values and both citations are shown. One value was not silently replaced by the other.";
+    const head = "<thead><tr><th>Cargo</th><th>Carriage used (°C)</th><th>Unloading used (°C)</th><th>Why these values are used</th><th>Internet sources</th><th>TNO 174 M Table I</th></tr></thead>";
+    const body = "<tbody>" + HeatLossCargoes.CARGOS.map(function (cargo) {
+      const row = HeatLossCargoes.temperatureOf(cargo.id);
+      return "<tr><th>" + cargo.label + "</th><td>" + fmt(row.usedCarriage, 0) + "</td><td>" + fmt(row.usedUnloading, 0) + "</td><td>" + row.usedWhy + "</td><td>" + row.internet + "</td><td>" + row.tno + "</td></tr>";
+    }).join("") + "</tbody>";
+    table.innerHTML = head + body;
+  }
+
+  function heatUpInput(model, draft, fill) {
+    const base = comparisonInput(model, draft, fill);
+    base.boilerCapacityKw = readNumber("boilerCapacityKw");
+    base.sparePowerKw = readNumber("sparePowerKw");
+    return base;
+  }
+
+  function renderHeatUp(model, draft, fill) {
+    const table = document.getElementById("heatUpTable");
+    const note = document.getElementById("heatUpNote");
+    if (!table || !note) return;
+    const result = HeatLossEngine.heatUp(heatUpInput(model, draft, fill));
+    window.cargoHeatUp = result;
+    note.textContent = result.note + " Latent heat is not included unless a source gives it and the calculation states that the cargo melts in that interval.";
+    const head = "<thead><tr><th>Cargo</th><th>Carriage (°C)</th><th>Unloading (°C)</th><th>Voyage heat loss</th><th>Spare power</th><th>Mass</th><th>Specific heat</th><th>Heat-up time</th></tr></thead>";
+    const body = "<tbody>" + result.rows.map(function (row) {
+      const voyage = row.voyageAvailable
+        ? (fmtFixed(row.voyageKcalH, 0) + " kcal/h · " + fmtFixed(row.voyageKw, 2) + " kW")
+        : ("Unavailable. " + row.voyageReason);
+      const spare = row.spareKw == null ? "—" : (fmtFixed(row.spareKw, 2) + " kW. " + row.spareSource);
+      const mass = row.massKg == null ? ("Unavailable. " + row.massReason) : (fmtFixed(row.massKg, 0) + " kg");
+      const cp = row.cp == null ? "Unavailable" : (fmt(row.cp, 1) + " J/kg·K. " + row.cpSource);
+      let time = "Unavailable";
+      if (row.heatUpAvailable && row.hours != null) time = fmtFixed(row.hours, 2) + " h. " + (row.reason || "");
+      else if (row.reason) time = row.reason;
+      return "<tr><th>" + row.label + "</th><td>" + fmt(row.carriage, 0) + "</td><td>" + fmt(row.unloading, 0) + "</td><td>" + voyage + "</td><td>" + spare + "</td><td>" + mass + "</td><td>" + cp + "</td><td>" + time + " " + row.latentNote + "</td></tr>";
+    }).join("") + "</tbody>";
+    table.innerHTML = head + body;
   }
 
   cargoSelect.addEventListener("change", function () {
@@ -336,7 +381,7 @@
     if (field.value === "") delete customTemperatures[cargoSelect.value];
     else customTemperatures[cargoSelect.value] = field.value;
   });
-  ["draft", "tAir", "tSea", "fill", "tCargo", "tFwd", "tAft", "windSpeed", "shipSpeed", "brix", "rho", "beta", "viscosityCs", "coilDistanceMm", "emissivity", "lambdaSteel", "salinity"].forEach(function (id) {
+  ["draft", "tAir", "tSea", "fill", "tCargo", "tFwd", "tAft", "windSpeed", "shipSpeed", "brix", "rho", "beta", "viscosityCs", "coilDistanceMm", "emissivity", "lambdaSteel", "salinity", "boilerCapacityKw", "sparePowerKw"].forEach(function (id) {
     document.getElementById(id).addEventListener("input", calculate);
   });
   ["molassesType", "palmProduct"].forEach(function (id) {

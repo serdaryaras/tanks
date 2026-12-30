@@ -1402,9 +1402,137 @@
     };
   }
 
+  function stopReason(result) {
+    if (result.reason) return result.reason;
+    if (result.missing && result.missing.length) return "Missing input or property: " + result.missing.join(", ") + ".";
+    const stopped = (result.surfaces || []).filter(function (row) { return row.status === "stopped"; });
+    if (stopped.length) {
+      return stopped.map(function (row) { return row.label + ": " + (row.reason || "stopped"); }).join(" ");
+    }
+    return "The voyage heat loss could not be calculated.";
+  }
+
+  function heatUp(input) {
+    const boiler = input.boilerCapacityKw;
+    const enteredSpare = input.sparePowerKw;
+    const boilerEntered = Number.isFinite(boiler);
+    const spareEntered = Number.isFinite(enteredSpare);
+    const fill = input.fill;
+    const volume = input.model && input.model.volumes ? input.model.volumes.cargo_m3 : NaN;
+    const rows = Cargoes.CARGOS.map(function (cargo) {
+      const temps = Cargoes.temperatureOf(cargo.id) || {};
+      const carriage = cargo.voyage;
+      const unloading = cargo.unloading;
+      const overrides = comparisonOverrides(cargo.id, input);
+      const voyage = calculate({
+        model: input.model,
+        draft: input.draft,
+        tAir: input.tAir,
+        tSea: input.tSea,
+        tFwd: input.tFwd,
+        tAft: input.tAft,
+        windSpeed: input.windSpeed,
+        shipSpeed: input.shipSpeed,
+        cargoId: cargo.id,
+        tCargo: carriage,
+        fill: fill,
+        salinity: input.salinity,
+        lambdaSteel: input.lambdaSteel,
+        emissivity: input.emissivity,
+        coilDistanceMm: input.coilDistanceMm,
+        overrides: overrides
+      });
+      const voyageAvailable = !!(voyage.complete && Number.isFinite(voyage.totalKw));
+      const props = Cargoes.propertiesAt(cargo.id, carriage, overrides);
+      const cpSource = Cargoes.specificHeatSource(cargo.id);
+      let massKg = null;
+      let massReason = "";
+      let cp = null;
+      if (props && props.ok && Number.isFinite(volume) && Number.isFinite(fill) && fill > 0 && fill <= 0.98) {
+        massKg = volume * fill * props.rho;
+        cp = props.cp;
+      } else if (!(props && props.ok)) {
+        massReason = "Density at the carriage temperature was not available, so cargo mass was not calculated. " + ((props && (props.reason || (props.missing && props.missing.join(", ")))) || "property table");
+      } else {
+        massReason = "Tank volume or fill was not available, so cargo mass was not calculated.";
+      }
+      const row = {
+        cargoId: cargo.id,
+        label: cargo.label,
+        carriage: carriage,
+        unloading: unloading,
+        voyageAvailable: voyageAvailable,
+        voyageKw: voyageAvailable ? voyage.totalKw : null,
+        voyageKcalH: voyageAvailable ? kcalPerHour(voyage.totalKw) : null,
+        voyageReason: voyageAvailable ? "" : stopReason(voyage),
+        massKg: massKg,
+        massReason: massReason,
+        cp: cp,
+        cpSource: cpSource ? cpSource.source : "",
+        spareKw: null,
+        spareSource: "",
+        hours: null,
+        heatUpAvailable: false,
+        reason: "",
+        latentNote: "Latent heat was not included. A sourced latent heat for this cargo in this temperature interval was not applied."
+      };
+      if (cargo.id === "tallow") {
+        row.latentNote = "Latent heat was not included. Carriage 45 °C to unloading 55 °C crosses the Goodrum complete-melt temperature 54.4 °C, and a sourced latent heat for one named tallow sample was not opened.";
+      }
+      if (cargo.id === "palm-oil") {
+        row.latentNote = "Latent heat was not included. MPOB TT No. 375 Table 1 still reports solid fat for the palm-oil SRM at 35 °C and 40 °C, and a sourced latent heat was not applied.";
+      }
+      if (!voyageAvailable) {
+        row.reason = "Unavailable. Voyage heat loss at the carriage temperature could not be calculated. " + row.voyageReason;
+        return row;
+      }
+      if (!boilerEntered) {
+        row.reason = "Boiler capacity is required.";
+        return row;
+      }
+      const calculatedSpare = boiler - voyage.totalKw;
+      row.calculatedSpareKw = calculatedSpare;
+      if (spareEntered) {
+        row.spareKw = enteredSpare;
+        row.spareSource = "Entered spare power " + enteredSpare + " kW. Calculated spare power, boiler capacity minus voyage heat loss, is " + calculatedSpare.toFixed(2) + " kW.";
+      } else {
+        row.spareKw = calculatedSpare;
+        row.spareSource = "Spare power is boiler capacity minus the voyage heat loss.";
+      }
+      if (!(row.spareKw > 0)) {
+        row.reason = "The spare power does not cover the voyage heat loss.";
+        return row;
+      }
+      if (!(massKg > 0) || !(cp > 0)) {
+        row.reason = "Unavailable. " + (massReason || "Specific heat was not available.");
+        return row;
+      }
+      const rise = unloading - carriage;
+      if (!(rise > 0)) {
+        row.hours = 0;
+        row.heatUpAvailable = true;
+        row.reason = rise === 0 ? "Already at the unloading temperature." : "The unloading temperature is below the carriage temperature.";
+        return row;
+      }
+      row.hours = massKg * cp * rise / (row.spareKw * 1000) / 3600;
+      row.heatUpAvailable = true;
+      row.reason = "";
+      return row;
+    });
+    return {
+      boilerEntered: boilerEntered,
+      spareEntered: spareEntered,
+      note: boilerEntered
+        ? "Heat-up uses the voyage heat loss at each cargo's carriage temperature, the same tank, and the same boundary conditions. Spare power is boiler capacity minus that voyage heat loss, unless a spare power was entered. Time is sensible heat divided by spare power."
+        : "Boiler capacity is required. A boiler size was not invented.",
+      rows: rows
+    };
+  }
+
   root.HeatLossEngine = {
     calculate: calculate,
     compare: compare,
+    heatUp: heatUp,
     areasFromModel: areasFromModel,
     seawaterProps: seawaterProps,
     airProps: airProps,

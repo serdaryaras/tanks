@@ -43,8 +43,12 @@ assert(html.indexOf('class="page-nav"') >= 0 && html.indexOf(">Geometry<") >= 0 
   assert(page.indexOf('id="projectName"') >= 0, "both cargo-model pages must have a project name field");
   assert(page.indexOf(">Write to file<") >= 0 && page.indexOf(">Read from file<") >= 0 && page.indexOf(">PDF<") >= 0, "both cargo-model pages must have Write to file, Read from file, and PDF");
   assert(page.indexOf("project-store.js") >= 0 && page.indexOf("project-ui.js") >= 0, "both cargo-model pages must load the shared project store");
+  const brandAt = page.indexOf('class="brand-row"');
+  const projectAt = page.indexOf('class="project-bar"');
+  const toolbarAt = page.indexOf('class="toolbar"');
+  assert(brandAt >= 0 && projectAt > brandAt && toolbarAt > projectAt, "logo and title must come before the project name, and the buttons must come after the project name");
   const order = ["Geometry", "Heat loss", "Write to file", "Read from file", "PDF"];
-  let cursor = page.indexOf('class="toolbar"');
+  let cursor = toolbarAt;
   assert(cursor >= 0, "both cargo-model pages must place the buttons in one toolbar");
   order.forEach(function (label) {
     const at = page.indexOf(label, cursor);
@@ -74,6 +78,9 @@ assert(html.indexOf('id="windSpeed"') >= 0, "wind speed must be an input");
 assert(html.indexOf("not ship-plus-wind relative speed") >= 0, "wind speed must be labelled as wind speed");
 assert(html.indexOf('id="molassesType"') >= 0 && html.indexOf('id="brix"') >= 0, "molasses type and Brix must be inputs");
 assert(html.indexOf('id="palmProduct"') >= 0, "palm product must be an input");
+assert(html.indexOf('id="boilerCapacityKw"') >= 0 && html.indexOf('id="sparePowerKw"') >= 0, "boiler capacity and spare power must be inputs");
+assert(html.indexOf("Carriage and unloading temperatures") >= 0 && html.indexOf("Heat-up from carriage to unloading") >= 0, "the heat-loss page must show temperature sources and the heat-up table");
+assert(html.indexOf("shown as 0 kW") < 0, "a stopped surface must not be described as 0 kW");
 
 const zero = context.HeatLossEngine.calculate({
   model: model,
@@ -376,6 +383,62 @@ assert(molassesRow && !molassesRow.totalAvailable && molassesRow.reasons.join(" 
 const tallowRow = comparison.rows.find(function (row) { return row.cargoId === "tallow"; });
 assert(tallowRow && !tallowRow.totalAvailable && tallowRow.totalKw == null, "a stopped cargo must not be given a zero total");
 assert(comparison.rows.some(function (row) { return row.surfaces.some(function (surface) { return !surface.available; }); }), "a stopped surface must stay unavailable");
+
+const heatUpEmpty = context.HeatLossEngine.heatUp({
+  model: model,
+  draft: 4.5,
+  fill: 0.98,
+  tAir: 15,
+  tSea: 10,
+  tFwd: 15,
+  tAft: 15,
+  windSpeed: 5,
+  shipSpeed: 1.5,
+  salinity: 35,
+  lambdaSteel: 52,
+  emissivity: 0.9,
+  coilDistanceMm: 200,
+  selectedCargoId: "crude-oil",
+  overrides: {},
+  molassesType: "",
+  brix: NaN,
+  boilerCapacityKw: NaN,
+  sparePowerKw: NaN
+});
+assert(heatUpEmpty.rows.length === 11, "the heat-up table must include all 11 cargoes");
+assert(heatUpEmpty.note.indexOf("Boiler capacity is required") >= 0, "an empty boiler capacity must not invent a boiler size");
+heatUpEmpty.rows.forEach(function (row) {
+  assert(row.hours == null, row.cargoId + " must not receive a heat-up time while boiler capacity is empty");
+  if (!row.voyageAvailable) assert(row.heatUpAvailable === false && row.hours !== 0, row.cargoId + " must not give a stopped cargo a zero heat-up time");
+});
+const heatUpBoiler = context.HeatLossEngine.heatUp({
+  model: model,
+  draft: 4.5,
+  fill: 0.98,
+  tAir: 15,
+  tSea: 10,
+  tFwd: 15,
+  tAft: 15,
+  windSpeed: 5,
+  shipSpeed: 1.5,
+  salinity: 35,
+  lambdaSteel: 52,
+  emissivity: 0.9,
+  coilDistanceMm: 200,
+  selectedCargoId: "crude-oil",
+  overrides: {},
+  molassesType: "",
+  brix: NaN,
+  boilerCapacityKw: 2000,
+  sparePowerKw: NaN
+});
+assert(heatUpBoiler.rows.length === 11, "the heat-up calculation must still include all 11 cargoes");
+const tallowHeat = heatUpBoiler.rows.find(function (row) { return row.cargoId === "tallow"; });
+assert(tallowHeat && tallowHeat.heatUpAvailable === false && tallowHeat.hours == null && tallowHeat.hours !== 0, "a stopped cargo must not be given a zero heat-up time");
+const crudeHeat = heatUpBoiler.rows.find(function (row) { return row.cargoId === "crude-oil"; });
+assert(crudeHeat && crudeHeat.voyageAvailable === true && crudeHeat.massKg > 0 && crudeHeat.cp > 0, "crude oil heat-up must show voyage loss, mass, and specific heat when the voyage calculation finishes");
+if (crudeHeat.spareKw > 0) assert(crudeHeat.heatUpAvailable === true && crudeHeat.hours > 0, "crude oil must receive a heat-up time when spare power covers the voyage loss");
+else assert(crudeHeat.hours == null && crudeHeat.reason.indexOf("does not cover") >= 0, "a non-positive spare power must not invent a heat-up time");
 
 console.log("heat-loss-check ok");
 console.log("draft 2.0 wet/dry m", areasLow.liquidSplit.wet, areasLow.liquidSplit.dry);

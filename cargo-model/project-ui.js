@@ -163,7 +163,9 @@
       ["Distance under bottom coil (mm)", heat.coilDistanceMm],
       ["Painted-steel emissivity", heat.emissivity],
       ["Steel λ (W/mK)", heat.lambdaSteel],
-      ["Salinity (g/kg)", heat.salinity]
+      ["Salinity (g/kg)", heat.salinity],
+      ["Boiler capacity (kW)", heat.boilerCapacityKw || "empty"],
+      ["Spare power (kW)", heat.sparePowerKw || "empty"]
     ];
   }
 
@@ -196,11 +198,11 @@
     } else if (result.complete) {
       total = "Tank total: " + fmt(result.totalKw, 2) + " kW";
     } else {
-      total = "No verified tank total. The partial sum of calculated surfaces is " + fmt(result.partialKw, 2) + " kW; stopped surfaces are shown as 0 kW and are not included.";
+      total = "No verified tank total. The partial sum of calculated surfaces is " + fmt(result.partialKw, 2) + " kW; stopped surfaces are Unavailable and are not included.";
     }
 
     const surfaceRows = (result.surfaces || []).map(function (row) {
-      const q = Number.isFinite(row.qKw) ? fmt(row.qKw, 2) : "0";
+      const q = row.status === "stopped" || !Number.isFinite(row.qKw) ? "Unavailable" : fmt(row.qKw, 2);
       const note = row.reason ? row.status + ": " + row.reason : row.status;
       return "<tr><td>" + escapeHtml(row.label) + "</td><td>" + escapeHtml(fmt(row.area, 1)) + "</td><td>" + escapeHtml(q) + "</td><td>" + escapeHtml(note) + "</td></tr>";
     }).join("");
@@ -291,7 +293,61 @@
     return "<h2>Comparison of all cargoes</h2>" + summary
       + "<h2>Heat loss through each surface</h2>"
       + "<table class=\"comparison\"><thead>" + head + "</thead><tbody>" + body + "</tbody></table>"
-      + "<p>The temperature below each cargo name is the HeatlossTNO unloading temperature, unless a cargo-specific temperature was entered. A stopped surface or cargo is Unavailable.</p>";
+      + "<p>The temperature below each cargo name is the unloading temperature used by the comparison, unless a cargo-specific temperature was entered. A stopped surface or cargo is Unavailable.</p>";
+  }
+
+  function temperatureHtml() {
+    const head = "<tr><th>Cargo</th><th>Carriage used (°C)</th><th>Unloading used (°C)</th><th>Why these values are used</th><th>Internet sources</th><th>TNO 174 M Table I</th></tr>";
+    const body = HeatLossCargoes.CARGOS.map(function (cargo) {
+      const row = HeatLossCargoes.temperatureOf(cargo.id);
+      return "<tr><th>" + escapeHtml(cargo.label) + "</th><td>" + escapeHtml(String(row.usedCarriage)) + "</td><td>" + escapeHtml(String(row.usedUnloading)) + "</td><td>" + escapeHtml(row.usedWhy) + "</td><td>" + escapeHtml(row.internet) + "</td><td>" + escapeHtml(row.tno) + "</td></tr>";
+    }).join("");
+    return "<h2>Carriage and unloading temperatures</h2><p>" + escapeHtml(HeatLossCargoes.TNO_TABLE_I_MISSING) + " The calculation keeps the current page values. Where an internet source disagrees, both values and both citations are shown.</p><table><thead>" + head + "</thead><tbody>" + body + "</tbody></table>";
+  }
+
+  function heatUpHtml(project) {
+    const heat = project.heatLoss;
+    const fillPct = numberOrNaN(heat.fill);
+    const overrides = {};
+    const rho = numberOrNaN(heat.rho);
+    const beta = numberOrNaN(heat.beta);
+    const viscosityCs = numberOrNaN(heat.viscosityCs);
+    if (rho > 0) overrides.rho = rho;
+    if (beta > 0) overrides.beta = beta;
+    if (viscosityCs > 0) overrides.viscosityCs = viscosityCs;
+    const result = HeatLossEngine.heatUp({
+      model: CargoModel.build(project.geometry),
+      draft: numberOrNaN(heat.draft),
+      fill: Number.isFinite(fillPct) ? fillPct / 100 : NaN,
+      tAir: numberOrNaN(heat.tAir),
+      tSea: numberOrNaN(heat.tSea),
+      tFwd: numberOrNaN(heat.tFwd),
+      tAft: numberOrNaN(heat.tAft),
+      windSpeed: numberOrNaN(heat.windSpeed),
+      shipSpeed: numberOrNaN(heat.shipSpeed),
+      salinity: numberOrNaN(heat.salinity),
+      lambdaSteel: numberOrNaN(heat.lambdaSteel),
+      emissivity: numberOrNaN(heat.emissivity),
+      coilDistanceMm: numberOrNaN(heat.coilDistanceMm),
+      selectedCargoId: heat.cargoId,
+      overrides: overrides,
+      molassesType: heat.molassesType,
+      brix: numberOrNaN(heat.brix),
+      boilerCapacityKw: numberOrNaN(heat.boilerCapacityKw),
+      sparePowerKw: numberOrNaN(heat.sparePowerKw)
+    });
+    const head = "<tr><th>Cargo</th><th>Carriage (°C)</th><th>Unloading (°C)</th><th>Voyage heat loss</th><th>Spare power</th><th>Mass</th><th>Specific heat</th><th>Heat-up time</th></tr>";
+    const body = result.rows.map(function (row) {
+      const voyage = row.voyageAvailable ? (fmtFixed(row.voyageKcalH, 0) + " kcal/h · " + fmtFixed(row.voyageKw, 2) + " kW") : ("Unavailable. " + row.voyageReason);
+      const spare = row.spareKw == null ? "—" : (fmtFixed(row.spareKw, 2) + " kW. " + row.spareSource);
+      const mass = row.massKg == null ? ("Unavailable. " + row.massReason) : (fmtFixed(row.massKg, 0) + " kg");
+      const cp = row.cp == null ? "Unavailable" : (fmt(row.cp, 1) + " J/kg·K. " + row.cpSource);
+      let time = "Unavailable";
+      if (row.heatUpAvailable && row.hours != null) time = fmtFixed(row.hours, 2) + " h. " + (row.reason || "");
+      else if (row.reason) time = row.reason;
+      return "<tr><th>" + escapeHtml(row.label) + "</th><td>" + escapeHtml(String(row.carriage)) + "</td><td>" + escapeHtml(String(row.unloading)) + "</td><td>" + escapeHtml(voyage) + "</td><td>" + escapeHtml(spare) + "</td><td>" + escapeHtml(mass) + "</td><td>" + escapeHtml(cp) + "</td><td>" + escapeHtml(time + " " + row.latentNote) + "</td></tr>";
+    }).join("");
+    return "<h2>Heat-up from carriage to unloading</h2><p>" + escapeHtml(result.note) + "</p><table><thead>" + head + "</thead><tbody>" + body + "</tbody></table>";
   }
 
   function buildReportHtml(logo, project) {
@@ -320,7 +376,9 @@
       + (block.phase ? "<p>Paraffin / solidification: " + escapeHtml(block.phase) + "</p>" : "")
       + "<table><thead><tr><th>Surface</th><th>Area m²</th><th>kW</th><th>Status</th></tr></thead><tbody>" + block.surfaces + "</tbody></table>"
       + "<h2>Warnings</h2><ul>" + block.warnings.map(function (item) { return "<li>" + escapeHtml(item) + "</li>"; }).join("") + "</ul>"
+      + temperatureHtml()
       + comparisonHtml(project)
+      + heatUpHtml(project)
       + "</body></html>";
   }
 

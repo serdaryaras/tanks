@@ -157,7 +157,7 @@
   const PHASE = {
     tallow: {
       kind: "solid fat",
-      finding: "Goodrum, Geller and Adams, Biomass and Bioenergy 24 (2003): beef tallow is completely melted at 54.4 °C; the solid–liquid transition begins about 40–48 °C. DGF titer for tallow is 41–44 °C. These are not the same quantity. Default voyage temperature 45 °C is below complete melt.",
+      finding: "Goodrum, Geller and Adams, Biomass and Bioenergy 24 (2003): beef tallow from Griffin Industries is completely melted at 54.4 °C; the solid–liquid transition begins about 40–48 °C. The same paper gives a shear-thinning power law, measured at shear rates 0.65–32.34 s−1, and density only as Figure 1, without a printed density table. No tank shear rate was sourced, so the power law was not converted to a Newtonian viscosity. NOAA CHRIS TLO, June 1999, names tallow and gives saturated liquid density 53.060 lb/ft3 from 175 to 240 °F, which is flat and does not cover the carriage or unloading temperatures, and viscosity 16.500 cP only at 212 °F. That CHRIS density was not used as a density-versus-temperature curve. The Dupps Company sheet Approximate Densities of Commercial Fats was opened; it is not identified as one named tallow sample, so those densities were not adopted. Sambuc and Reymond capillary viscosities, as printed in the Boehme FPRF digest, give crude rendered beef tallow A 24.9 cS at 56 °C and 19.2 cS at 66 °C; density of that same sample was not in the opened digest, and 45 °C is outside those points. DGF titer for tallow is 41–44 °C. These are not the same quantity. Default voyage temperature 45 °C is below complete melt.",
       solidBelow: 54.4,
       solidBelowName: "complete-melt temperature 54.4 °C (Goodrum et al.)",
       thickness: null,
@@ -165,14 +165,14 @@
     },
     "palm-oil": {
       kind: "solid fat",
-      finding: "Select palm oil, palm olein, or palm stearin. PORIM Bulletin 3, Tan, Ong and Oh, printed p. 23, Figure 3, gives separate slip points and separate solid-fat curves. A slip point is not complete melting. Solid-layer thickness and solid conductivity were not sourced.",
+      finding: "Select palm oil, palm olein, or palm stearin. PORIM Bulletin 3, Tan, Ong and Oh, printed p. 23, Figure 3, gives separate slip points and separate solid-fat curves. A slip point is not complete melting. MPOB TT No. 375, June 2007, Table 1, gives certified solid-fat content of the palm-oil SRM: 4.05% at 35 °C and 1.25% at 40 °C, with a dash at 45 °C. A dash is not a printed zero and is not complete melting. Solid-layer thickness and solid conductivity were not sourced. Crude-oil free-surface emissivity 0.95 was not copied.",
       solidBelow: null,
       thickness: null,
       solidLambda: null
     },
     "fatty-acids": {
       kind: "solid fat",
-      finding: "The HeatlossTNO cargo is an unspecified fatty-acid blend. Pour point, melting range, and solid conductivity of that blend were not found. Oleic acid or PFAD was not substituted.",
+      finding: "The HeatlossTNO cargo is an unspecified fatty-acid blend. Pour point, melting range, and solid conductivity of that blend were not found. FOSFA Heating Recommendations effective 1 July 2025 list separate acid oils and distillates, including coconut acid oil, fish acid oil, palm acid oil, and palm fatty acid distillate, each with its own voyage and discharge range. Those named products were not substituted for the unspecified blend. Captainslog Cargo Information Scheme sheets for fish-oil fatty acid and soya fatty acid likewise name a different cargo. Oleic acid or PFAD was not substituted.",
       solidBelow: null,
       thickness: null,
       solidLambda: null
@@ -203,21 +203,21 @@
     },
     creosote: {
       kind: "unknown",
-      finding: "No sourced pour point, cloud point, or freezing point for the HeatlossTNO creosote was found.",
+      finding: "No sourced pour point, cloud point, or freezing point for the HeatlossTNO creosote was found. NOAA CHRIS CCT, June 1999, identifies coal-tar creosote, CAS 8001-58-9, and gives saturated liquid density from 67.379 lb/ft3 at 51 °F to 66.509 lb/ft3 at 76 °F (10.6 to 24.4 °C) and viscosity 12.000 cP only at 67 °F. The carriage temperature 35 °C is outside that density table, and one viscosity point is not a viscosity-versus-temperature curve. Those CHRIS values were not extrapolated and were not used as the calculation curve. Lone Star Specialties Creosote Oil SDS, 22 January 2025, CAS 8001-58-9, gives relative density 1.076 g/cm3 at 20 °C and viscosity 14.6 mm2/s at 25 °C. One density point and one viscosity point are not a density-versus-temperature curve or a viscosity-versus-temperature curve, and thermal expansion was not given, so those points were not adopted. The Cargo Handbook creosote page could not be opened (HTTP 403).",
       solidBelow: null,
       thickness: null,
       solidLambda: null
     },
     molasses: {
       kind: "unknown",
-      finding: "Molasses type and Brix are required. Framo Services, General guidelines for molasses discharge, printed pp. 1–2: voyage temperature 35–38 °C; maximum discharge temperature 40 °C. 40 °C is a maximum, not a minimum. The provisional voyage default 37 °C is inside the Framo voyage range and can be edited. No sourced pour point, cloud point, or freezing point was found. A solid layer was not applied.",
+      finding: "Molasses type and Brix are required. No opened carriage specification states both cane or beet and one Brix as the default cargo, so no type or Brix default was entered. Captainslog Cargo Information Scheme, Molasses-beet, update 04/20/99: voyage 40 °C and discharge 40 °C. Captainslog Molasses-cane, update 07/29/97: voyage 40 °C and discharge 40 °C. Neither sheet states Brix. Framo Services, General guidelines for molasses discharge, printed pp. 1–2: voyage temperature 35–38 °C; maximum discharge temperature 40 °C. 40 °C is a maximum, not a minimum. The provisional voyage default 37 °C is inside the Framo voyage range and can be edited. The Olbrich Table 41 curve is one beet sample at 78.4 Brix and is not applied to another Brix. Cane molasses stays stopped because no opened source gives a usable non-Newtonian correlation. No sourced pour point, cloud point, or freezing point was found. A solid layer was not applied.",
       solidBelow: null,
       thickness: null,
       solidLambda: null
     },
     "sodium-hydroxide": {
       kind: "freezing",
-      finding: "Westlake and OxyChem publish freezing curves for caustic solutions, but neither sheet prints a numeric freezing point for 35% NaOH. A chart reading was not entered as a freezing point. No solid layer was applied.",
+      finding: "Westlake Vinnolit caustic data sheet, May 2022, density table for 34% and 36% starts at 20 °C, and the viscosity table starts at 20 °C. The sheet was opened. Temperature 17.50 °C is outside that sourced table, so the property table was not extended and was not extrapolated. International Critical Tables, Volume V, printed p. 15, was opened as a page image. The NaOH table gives relative viscosity at 18 °C and 25 °C only up to 8 gram-formula-weights per 1000 g of water. 35 wt% NaOH is outside that concentration range, and 17.50 °C is below the printed 18 °C column, so no ICT viscosity was entered and the table was not extrapolated. Dow Caustic Soda Solution Handbook, Table 4, was opened: the 34% and 36% density rows start at 30 °C, and there is no 35% row. Table 3 gives 35% specific gravity 1.384 at 60 °F only. Dow Figure 5 is a viscosity chart with 30% and 40% curves, not a printed 35% table; a chart reading was not entered. Westlake and OxyChem publish freezing curves for caustic solutions, but neither sheet prints a numeric freezing point for 35% NaOH. A chart reading was not entered as a freezing point. No solid layer was applied. The opened Captainslog sheet is caustic soda solution 50%, voyage and discharge 35–45 °C, and was not applied to 35%.",
       solidBelow: null,
       thickness: null,
       solidLambda: null
@@ -368,7 +368,7 @@
       id: "palm-oil",
       label: "Palm oil",
       slip: 35.9,
-      finding: "PORIM Bulletin 3, Tan, Ong and Oh, printed p. 23, Figure 3: palm oil slip point 35.9 °C. Palm olein is 23.0 °C and palm stearin is 51.4 °C on the same figure. Those slip points are not applied to this palm-oil choice. Figure 3 plots solid fat content against temperature; the paper does not print a solid-fat table. The palm-oil curve is still above the baseline after 35.9 °C and is drawn toward about 50 °C. Slip point is not complete melting. A tabulated solid-fat fraction, solid-layer thickness, and solid conductivity were not sourced, so a partially solid heat-loss number was not calculated."
+      finding: "PORIM Bulletin 3, Tan, Ong and Oh, printed p. 23, Figure 3: palm oil slip point 35.9 °C. Palm olein is 23.0 °C and palm stearin is 51.4 °C on the same figure. Those slip points are not applied to this palm-oil choice. MPOB TT No. 375, June 2007, Table 1, palm-oil SRM solid-fat content: 4.05% at 35 °C and 1.25% at 40 °C; the 45 °C cell is a dash, not a printed zero. Slip point is not complete melting. Solid-layer thickness and solid conductivity were not sourced, so a partially solid heat-loss number was not calculated. Lee et al. red palm oil density and viscosity were kept for the liquid table. MPOB Palm Oil Engineering Bulletin 106 gives a separate crude-palm-oil density and viscosity table starting at 45 °C; that table was not mixed into the red-palm-oil curve."
     },
     "palm-olein": {
       id: "palm-olein",
@@ -514,6 +514,110 @@
     return PHASE[id] || null;
   }
 
+  const TNO_TABLE_I_MISSING = "TNO Report 174 M, Guide for the calculation of heating capacity and heating coils for deep tanks, Table I, could not be opened. The TNO repository record https://repository.tno.nl/SingleDoc?docId=3792 was opened again and shows the report title, authors Heeden and Koppenol, 1972, and 28 pages, and it has no Files download. The resolver page returned HTML, not the PDF. The old datastream path returned HTTP 410. An Internet Archive search for Heeden, Koppenol, heating, and deep tanks returned no item. Table I temperatures were therefore not confirmed from the report itself.";
+
+  const TEMPERATURES = {
+    tallow: {
+      usedCarriage: 45,
+      usedUnloading: 55,
+      usedWhy: "The calculation keeps the current page values, carriage 45 °C and unloading 55 °C. They were not replaced by an internet range.",
+      internet: "FOSFA Heating Recommendations, revised and effective 1 July 2025, Table on page A-8, Tallow: voyage 44–49 °C, discharge 55–65 °C. The same table, Tallow for voyages of 10 days or less: voyage ambient, discharge 55–65 °C. Captainslog Cargo Information Scheme, Tallow, update 04/20/99: voyage 50–60 °C, discharge Max. The page carriage value 45 °C is inside the FOSFA voyage range 44–49 °C and outside the Captainslog voyage range 50–60 °C. The page unloading value 55 °C is the FOSFA discharge minimum.",
+      tno: TNO_TABLE_I_MISSING + " HeatlossTNO records the same page values for tallow; that record was not treated as an opened Table I."
+    },
+    "palm-oil": {
+      usedCarriage: 35,
+      usedUnloading: 50,
+      usedWhy: "The calculation keeps the current page values, carriage 35 °C and unloading 50 °C. They were not replaced by an internet range.",
+      internet: "FOSFA Heating Recommendations, effective 1 July 2025, page A-8, Palm Oil: voyage 32–40 °C, discharge 50–55 °C. Captainslog Cargo Information Scheme, Palm oil, update 07/29/97: voyage 50–60 °C, discharge 50–60 °C. The page carriage value 35 °C is inside the FOSFA voyage range and outside the Captainslog voyage range. The page unloading value 50 °C is the FOSFA discharge minimum and the Captainslog discharge minimum.",
+      tno: TNO_TABLE_I_MISSING + " HeatlossTNO records the same page values for palm oil; that record was not treated as an opened Table I."
+    },
+    "fatty-acids": {
+      usedCarriage: 35,
+      usedUnloading: 40,
+      usedWhy: "The calculation keeps the current page values, carriage 35 °C and unloading 40 °C. No opened source identifies one fatty-acid cargo with these temperatures, so the values were not replaced.",
+      internet: "FOSFA Heating Recommendations, effective 1 July 2025, page A-8, does not give one unspecified fatty-acid row. Named rows include Fish Acid Oil voyage 20–25 °C discharge 35–40 °C, Palm Acid Oil voyage 45–50 °C discharge 55–72 °C, and Palm Fatty Acid Distillate voyage 45–50 °C discharge 55–72 °C. Captainslog Fishoil fatty acid, July 1997: voyage and discharge 75–85 °C. Captainslog Soya fatty acid-US, 07/30/97: voyage 50–55 °C, discharge max. Those named cargoes were not substituted.",
+      tno: TNO_TABLE_I_MISSING + " HeatlossTNO records carriage 35 °C and unloading 40 °C for fatty acids; that record was not treated as an opened Table I."
+    },
+    glycerol: {
+      usedCarriage: 25,
+      usedUnloading: 40,
+      usedWhy: "The calculation keeps the current page values, carriage 25 °C and unloading 40 °C. They were not replaced by the Captainslog range.",
+      internet: "Captainslog Cargo Information Scheme, Glycerin, update 04/20/99: voyage 40–50 °C and discharge 40–50 °C. The page carriage value 25 °C is outside that range. The page unloading value 40 °C is the bottom of that range. Kosher crude glycerine on a separate Captainslog sheet is a different cargo and was not used.",
+      tno: TNO_TABLE_I_MISSING + " HeatlossTNO records the same page values for glycerol; that record was not treated as an opened Table I."
+    },
+    diethanolamine: {
+      usedCarriage: 35,
+      usedUnloading: 40,
+      usedWhy: "The calculation keeps the current page values, carriage 35 °C and unloading 40 °C. They were not replaced by the ambient transportation entries.",
+      internet: "MIDSIS-TROCS diethanolamine record, opened: transportation temperature ambient, melting point 28 °C. 46 CFR Table 151.05, opened: diethanolamine temperature column Amb. Neither source gives a numeric carriage or unloading temperature. Chelora gives storage above about 40 °C for neat DEA; that is a storage note, not a voyage table, and was not used as the calculation temperature.",
+      tno: TNO_TABLE_I_MISSING + " HeatlossTNO records the same page values for diethanolamine; that record was not treated as an opened Table I."
+    },
+    "propylene-glycol": {
+      usedCarriage: 30,
+      usedUnloading: 35,
+      usedWhy: "The calculation keeps the current page values, carriage 30 °C and unloading 35 °C. They were not replaced.",
+      internet: "Captainslog Cargo Information Scheme, Propylene glycol, update 08/02/97: voyage 25–35 °C and discharge 25–35 °C. The page carriage value 30 °C is inside that range. The page unloading value 35 °C is the top of that range.",
+      tno: TNO_TABLE_I_MISSING + " HeatlossTNO records the same page values for propylene glycol; that record was not treated as an opened Table I."
+    },
+    creosote: {
+      usedCarriage: 35,
+      usedUnloading: 35,
+      usedWhy: "The calculation keeps the current page values, carriage 35 °C and unloading 35 °C. They were not replaced.",
+      internet: "American Creosoting Co. v. Deutsche Petroleum Aktien Gesellschaft, 28 F.2d 356 (D.N.J. 1928), opened: that charter required creosote kept at 90–100 °F during the voyage and fit for ready discharge. 90–100 °F is 32.2–37.8 °C. The page value 35 °C is inside that charter range. 46 CFR Table 151.05, opened: creosote temperature column Amb. The Cargo Handbook creosote page could not be opened (HTTP 403), so a Cargo Handbook temperature was not entered.",
+      tno: TNO_TABLE_I_MISSING + " HeatlossTNO records the same page values for creosote; that record was not treated as an opened Table I."
+    },
+    molasses: {
+      usedCarriage: 37,
+      usedUnloading: 40,
+      usedWhy: "The calculation keeps the current page values, carriage 37 °C and unloading 40 °C. The carriage value is provisional, editable, and inside the opened Framo voyage range. It was not replaced by the Captainslog 40 °C sheets or by the HeatlossTNO voyage record 25 °C.",
+      internet: "Framo Services, General guidelines for molasses discharge, printed pp. 1–2: voyage 35–38 °C, maximum discharge 40 °C. Captainslog Molasses-beet, 04/20/99, and Molasses-cane, 07/29/97: voyage 40 °C and discharge 40 °C. Neither Captainslog sheet states Brix. HeatlossTNO records voyage 25 °C for molasses and attributes that record to TNO 174 M Table I. The TNO table itself was not opened, so 25 °C was not confirmed from the report and was not adopted.",
+      tno: TNO_TABLE_I_MISSING + " HeatlossTNO records voyage 25 °C and unloading 40 °C for molasses. The calculation uses 37 °C and 40 °C, as stated above."
+    },
+    "sodium-hydroxide": {
+      usedCarriage: 20,
+      usedUnloading: 25,
+      usedWhy: "The calculation keeps the current page values, carriage 20 °C and unloading 25 °C. The opened 50% caustic sheet was not applied to 35%.",
+      internet: "Captainslog Cargo Information Scheme, Caustic Soda Solution 50%, update 04/22/99: voyage 35–45 °C and discharge 35–45 °C. That sheet is 50%, not 35%, and was not used. An opened numeric carriage or unloading temperature for 35% sodium hydroxide was not found.",
+      tno: TNO_TABLE_I_MISSING + " HeatlossTNO records the same page values for sodium hydroxide 35%; that record was not treated as an opened Table I."
+    },
+    "crude-oil": {
+      usedCarriage: 45,
+      usedUnloading: 55,
+      usedWhy: "The calculation keeps the current page values, carriage 45 °C and unloading 55 °C. Crude oil is not a TNO 174 M cargo in the HeatlossTNO record, and no single opened internet table gives these two numbers for the modelled crude.",
+      internet: "NOAA AD00038, already used for the modelled crude, gives pour point −15 °C. That pour point is not a carriage temperature. The Standard Club cargo-oil heating PDF could not be opened (HTTP 403). Energy Institute HM 40 Annex B was not opened. No opened source gave crude-oil carriage 45 °C and unloading 55 °C.",
+      tno: "Crude oil is not treated as a TNO 174 M Table I cargo. " + TNO_TABLE_I_MISSING
+    },
+    hfo: {
+      usedCarriage: 50,
+      usedUnloading: 60,
+      usedWhy: "The calculation keeps the current page values, carriage 50 °C and unloading 60 °C. HFO is not a TNO 174 M cargo in the HeatlossTNO record, and no opened internet sheet gave these two numbers for NIST SRM 1619b.",
+      internet: "NIST SRM 1619b pour point is 0 °C. That pour point is not a carriage temperature. A Framo HFO heating-design note was not opened as a PDF, so no 44 °C or 66 °C value was entered. No opened source gave HFO carriage 50 °C and unloading 60 °C.",
+      tno: "HFO is not treated as a TNO 174 M Table I cargo. " + TNO_TABLE_I_MISSING
+    }
+  };
+
+  const CP_SOURCE = {
+    tallow: { kcal: 0.478, source: "NOAA CHRIS TLO, June 1999, section 9.21: liquid heat capacity 0.478 Btu/lb-°F from 190 to 260 °F. The stored specific heat 0.478 kcal/kg°C is that CHRIS figure." },
+    "palm-oil": { kcal: 0.480, source: "The stored palm-oil specific heat is 0.480 kcal/kg°C, already in the cargo data. MPOB Palm Oil Engineering Bulletin 106 datasheet gives crude palm oil 0.483 kcal/kg°C at 45 °C and 0.486 at 50 °C. That MPOB table was not substituted for the stored value." },
+    "fatty-acids": { kcal: CP_KCAL["fatty-acids"], source: "The stored fatty-acid specific heat is the HeatlossTNO interpolation already in the cargo data. The blend stays unspecified, so this specific heat is not used to invent a heat-up mass." },
+    glycerol: { kcal: CP_KCAL.glycerol, source: "The stored glycerol specific heat is 2.49 kJ/kg°C divided by 4.1868, already in the cargo data as the HeatlossTNO value." },
+    diethanolamine: { kcal: CP_KCAL.diethanolamine, source: "The stored diethanolamine specific heat is the HeatlossTNO interpolation already in the cargo data." },
+    "propylene-glycol": { kcal: CP_KCAL["propylene-glycol"], source: "The stored propylene-glycol specific heat is the HeatlossTNO interpolation already in the cargo data." },
+    creosote: { kcal: 0.400, source: "NOAA CHRIS CCT, June 1999, section 9.21: liquid heat capacity 0.400 Btu/lb-°F from 51 to 76 °F. The stored specific heat 0.400 kcal/kg°C is that CHRIS figure. The CHRIS table does not cover 35 °C." },
+    molasses: { kcal: 0.5, source: "The stored molasses specific heat is 0.5 kcal/kg°C, already in the cargo data as the HeatlossTNO value. It is not a Brix-specific measurement." },
+    "sodium-hydroxide": { kcal: CP_KCAL["sodium-hydroxide"], source: "The stored 35% sodium hydroxide specific heat is the HeatlossTNO interpolation already in the cargo data." },
+    "crude-oil": { kcal: null, source: "Crude-oil specific heat uses the HeatlossTNO mineral-oil correlation already in the cargo data, evaluated at the carriage temperature." },
+    hfo: { kcal: null, source: "HFO specific heat uses the HeatlossTNO mineral-oil correlation already in the cargo data, evaluated at the carriage temperature." }
+  };
+
+  function temperatureOf(id) {
+    return TEMPERATURES[id] || null;
+  }
+
+  function specificHeatSource(id) {
+    return CP_SOURCE[id] || null;
+  }
+
   root.HeatLossCargoes = {
     CARGOS: CARGOS,
     cargoById: cargoById,
@@ -522,6 +626,9 @@
     mineralViscosityCs: mineralViscosityCs,
     phaseOf: phaseOf,
     palmProductOf: palmProductOf,
-    TABLE_I_VISCOSITY_CS: TABLE_I_VISCOSITY_CS
+    TABLE_I_VISCOSITY_CS: TABLE_I_VISCOSITY_CS,
+    temperatureOf: temperatureOf,
+    specificHeatSource: specificHeatSource,
+    TNO_TABLE_I_MISSING: TNO_TABLE_I_MISSING
   };
 })(typeof window !== "undefined" ? window : globalThis);

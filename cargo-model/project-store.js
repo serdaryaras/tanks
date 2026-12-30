@@ -29,6 +29,8 @@
     emissivity: "0.90",
     lambdaSteel: "52",
     salinity: "35",
+    boilerCapacityKw: "",
+    sparePowerKw: "",
     customTemperatures: {}
   };
 
