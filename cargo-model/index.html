@@ -12,10 +12,25 @@
         <a href="index.html" aria-current="page">Geometry</a>
         <a href="isi-kaybi.html">Heat loss</a>
       </nav>
-      <div>
-        <p class="eyebrow">Structural model · heat-loss preparation</p>
-        <h1>Double-hull tanker cargo region</h1>
-        <p class="lead">The prismatic half-ship model is mirrored about the centreline. Principal dimensions are in metres and structural members are in millimetres. The cargo tank interior has no members. Heat loss is on the second page.</p>
+      <div class="brand-row">
+        <img class="brand-logo" src="../assets/arti-logo.jpg" alt="ARTI Engineering" />
+        <div>
+          <p class="eyebrow">Structural model · heat-loss preparation</p>
+          <h1>Double-hull tanker cargo region</h1>
+          <p class="lead">The prismatic half-ship model is mirrored about the centreline. Principal dimensions are in metres and structural members are in millimetres. The cargo tank interior has no members. Heat loss is on the second page.</p>
+        </div>
+      </div>
+      <div class="project-bar">
+        <label>Project name
+          <input id="projectName" type="text" value="Project" />
+        </label>
+        <div class="btn-row">
+          <button type="button" id="btnWriteFile" class="btn">Write to file</button>
+          <button type="button" id="btnReadFile" class="btn secondary">Read from file</button>
+          <button type="button" id="btnPdf" class="btn">PDF</button>
+          <input id="projectFile" type="file" accept="application/json,.json" hidden />
+        </div>
+        <p id="projectFileStatus" class="file-status hidden"></p>
       </div>
     </header>
 
@@ -110,7 +125,11 @@
 
     <script src="vendor/three.min.js"></script>
     <script src="model.js"></script>
+    <script src="cargoes.js"></script>
+    <script src="heat-loss.js"></script>
+    <script src="project-store.js"></script>
     <script src="viewer.js"></script>
     <script src="app.js"></script>
+    <script src="project-ui.js"></script>
   </body>
 </html>

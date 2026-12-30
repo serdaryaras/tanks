@@ -85,17 +85,24 @@
     deckGirders: true
   };
 
-  const state = CargoModel.clone(CargoModel.DEFAULTS);
-  try {
-    const saved = JSON.parse(localStorage.getItem("cargoModelState") || "null");
-    if (saved && typeof saved === "object") {
-      Object.keys(saved).forEach(function (key) { state[key] = saved[key]; });
-      state.deckMembers = "above";
-    }
-  } catch (err) { /* use default geometry when nothing is stored */ }
+  const savedProject = CargoProjectStore.load();
+  const projectNameField = document.getElementById("projectName");
+  if (projectNameField) projectNameField.value = savedProject.projectName;
+  const state = CargoModel.clone(savedProject.geometry || CargoModel.DEFAULTS);
+  state.deckMembers = "above";
   const canvas = document.getElementById("view");
-  const viewer = new CargoViewer(canvas);
-  let currentFilter = "all";
+  let viewer;
+  try {
+    viewer = new CargoViewer(canvas);
+  } catch (err) {
+    viewer = {
+      visibility: { outer: true, inner: true, structure: true, grid: true, volumes: false, region: "all" },
+      setModel: function () {},
+      applyVisibility: function () {},
+      resize: function () {}
+    };
+  }
+  let currentFilter = savedProject.view && savedProject.view.filter ? savedProject.view.filter : "all";
 
   function fmt(n, d) {
     return Number(n).toLocaleString("en-US", { maximumFractionDigits: d == null ? 2 : d });
@@ -354,7 +361,7 @@
     viewer.setModel(model);
     window.cargoModelData = model.heatLossReady;
     window.cargoModelFull = model;
-    try { localStorage.setItem("cargoModelState", JSON.stringify(state)); } catch (err) { /* the heat-loss page uses defaults if browser storage is unavailable */ }
+    saveProject();
 
     const warn = document.getElementById("warnings");
     if (model.warnings.length) {
@@ -433,10 +440,16 @@
         syncHideButton();
       });
     });
+    document.getElementById("viewFilter").value = currentFilter;
+    viewer.visibility.region = currentFilter;
     document.getElementById("viewFilter").addEventListener("change", function (event) {
       viewer.visibility.region = event.target.value;
       viewer.applyVisibility();
       applyMemberFilter(event.target.value);
+      saveProject();
+    });
+    [["visOuter", "outer"], ["visInner", "inner"], ["visStructure", "structure"], ["visGrid", "grid"], ["visVolumes", "volumes"]].forEach(function (pair) {
+      document.getElementById(pair[0]).addEventListener("change", function () { saveProject(); });
     });
     document.getElementById("deckMembers").value = state.deckMembers;
     document.getElementById("deckMembers").addEventListener("change", function (event) {
@@ -473,10 +486,74 @@
     URL.revokeObjectURL(url);
   });
 
+  function currentView() {
+    return {
+      filter: document.getElementById("viewFilter").value || "all",
+      outer: document.getElementById("visOuter").checked,
+      inner: document.getElementById("visInner").checked,
+      structure: document.getElementById("visStructure").checked,
+      grid: document.getElementById("visGrid").checked,
+      volumes: document.getElementById("visVolumes").checked
+    };
+  }
+
+  function saveProject() {
+    const project = CargoProjectStore.load();
+    const nameField = document.getElementById("projectName");
+    if (nameField) project.projectName = nameField.value;
+    project.geometry = CargoModel.clone(state);
+    project.view = currentView();
+    CargoProjectStore.save(project);
+  }
+
+  function applySavedProject(project) {
+    const next = CargoModel.clone(project.geometry || CargoModel.DEFAULTS);
+    Object.keys(state).forEach(function (key) { delete state[key]; });
+    Object.keys(next).forEach(function (key) { state[key] = next[key]; });
+    state.deckMembers = "above";
+    const view = project.view || {};
+    document.getElementById("viewFilter").value = view.filter || "all";
+    currentFilter = document.getElementById("viewFilter").value;
+    viewer.visibility.region = currentFilter;
+    document.getElementById("visOuter").checked = view.outer !== false;
+    document.getElementById("visInner").checked = view.inner !== false;
+    document.getElementById("visStructure").checked = view.structure !== false;
+    document.getElementById("visGrid").checked = view.grid !== false;
+    document.getElementById("visVolumes").checked = !!view.volumes;
+    viewer.visibility.outer = document.getElementById("visOuter").checked;
+    viewer.visibility.inner = document.getElementById("visInner").checked;
+    viewer.visibility.structure = document.getElementById("visStructure").checked;
+    viewer.visibility.grid = document.getElementById("visGrid").checked;
+    viewer.visibility.volumes = document.getElementById("visVolumes").checked;
+    viewer.applyVisibility();
+    document.getElementById("deckMembers").value = state.deckMembers;
+    renderMain();
+    renderMembers();
+    rebuild();
+  }
+
+  window.cargoProjectFlush = saveProject;
+  window.cargoProjectApply = applySavedProject;
+
   renderMain();
   renderMembers();
   renderAssumptions();
   bindVisibility();
+  if (savedProject.view) {
+    document.getElementById("visOuter").checked = savedProject.view.outer !== false;
+    document.getElementById("visInner").checked = savedProject.view.inner !== false;
+    document.getElementById("visStructure").checked = savedProject.view.structure !== false;
+    document.getElementById("visGrid").checked = savedProject.view.grid !== false;
+    document.getElementById("visVolumes").checked = !!savedProject.view.volumes;
+    viewer.visibility.outer = document.getElementById("visOuter").checked;
+    viewer.visibility.inner = document.getElementById("visInner").checked;
+    viewer.visibility.structure = document.getElementById("visStructure").checked;
+    viewer.visibility.grid = document.getElementById("visGrid").checked;
+    viewer.visibility.volumes = document.getElementById("visVolumes").checked;
+    viewer.visibility.region = currentFilter;
+    viewer.applyVisibility();
+    applyMemberFilter(currentFilter);
+  }
   rebuild();
   viewer.resize();
 })();

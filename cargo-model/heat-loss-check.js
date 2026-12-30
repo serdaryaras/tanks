@@ -38,6 +38,12 @@ assert(html.indexOf("A method step is missing or a surface stopped") < 0, "the g
 const geometryHtml = fs.readFileSync(path.join(dir, "index.html"), "utf8");
 assert(geometryHtml.indexOf('class="page-nav"') >= 0 && geometryHtml.indexOf(">Geometry<") >= 0 && geometryHtml.indexOf(">Heat loss<") >= 0, "geometry page must keep the Geometry and Heat loss selection");
 assert(html.indexOf('class="page-nav"') >= 0 && html.indexOf(">Geometry<") >= 0 && html.indexOf(">Heat loss<") >= 0, "heat-loss page must keep the Geometry and Heat loss selection");
+[geometryHtml, html].forEach(function (page) {
+  assert(page.indexOf('src="../assets/arti-logo.jpg"') >= 0, "both cargo-model pages must show the ARTI logo");
+  assert(page.indexOf('id="projectName"') >= 0, "both cargo-model pages must have a project name field");
+  assert(page.indexOf(">Write to file<") >= 0 && page.indexOf(">Read from file<") >= 0 && page.indexOf(">PDF<") >= 0, "both cargo-model pages must have Write to file, Read from file, and PDF");
+  assert(page.indexOf("project-store.js") >= 0 && page.indexOf("project-ui.js") >= 0, "both cargo-model pages must load the shared project store");
+});
 const css = fs.readFileSync(path.join(dir, "styles.css"), "utf8");
 assert(css.indexOf("align-items: flex-start") >= 0 && css.indexOf("align-self: flex-start") >= 0, "page selection must stay on the left");
 

@@ -1,0 +1,347 @@
+(function () {
+  "use strict";
+
+  const store = window.CargoProjectStore;
+  const nameField = document.getElementById("projectName");
+  const status = document.getElementById("projectFileStatus");
+  const fileInput = document.getElementById("projectFile");
+
+  function showStatus(text, bad) {
+    if (!status) return;
+    status.textContent = text || "";
+    status.classList.toggle("hidden", !text);
+    status.classList.toggle("bad", !!bad);
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function fmt(n, d) {
+    if (!Number.isFinite(n)) return "—";
+    return Number(n).toLocaleString("en-US", { maximumFractionDigits: d == null ? 2 : d });
+  }
+
+  function flushPage() {
+    if (typeof window.cargoProjectFlush === "function") window.cargoProjectFlush();
+    const project = store.load();
+    if (nameField) project.projectName = nameField.value;
+    return store.save(project);
+  }
+
+  function applyProject(project) {
+    const saved = store.save(project);
+    if (nameField) nameField.value = saved.projectName;
+    if (typeof window.cargoProjectApply === "function") window.cargoProjectApply(saved);
+    return saved;
+  }
+
+  function downloadProject(project) {
+    const blob = new Blob([JSON.stringify(project, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = store.FILE_NAME;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function logoDataUrl() {
+    return fetch("../assets/arti-logo.jpg").then(function (res) {
+      if (!res.ok) throw new Error("The ARTI logo could not be read.");
+      return res.blob();
+    }).then(function (blob) {
+      return new Promise(function (resolve, reject) {
+        const reader = new FileReader();
+        reader.onload = function () { resolve(reader.result); };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    });
+  }
+
+  function numberOrNaN(value) {
+    if (value === "" || value == null) return NaN;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : NaN;
+  }
+
+  function calculateSaved(project) {
+    const model = CargoModel.build(project.geometry);
+    const heat = project.heatLoss;
+    const draft = numberOrNaN(heat.draft);
+    const fillPct = numberOrNaN(heat.fill);
+    const fill = Number.isFinite(fillPct) ? fillPct / 100 : NaN;
+    const overrides = {};
+    const rho = numberOrNaN(heat.rho);
+    const beta = numberOrNaN(heat.beta);
+    const viscosityCs = numberOrNaN(heat.viscosityCs);
+    if (rho > 0) overrides.rho = rho;
+    if (beta > 0) overrides.beta = beta;
+    if (viscosityCs > 0) overrides.viscosityCs = viscosityCs;
+    if (heat.cargoId === "molasses") {
+      overrides.molassesType = heat.molassesType;
+      const brix = numberOrNaN(heat.brix);
+      if (brix > 0) overrides.brix = brix;
+    }
+    if (heat.cargoId === "palm-oil") overrides.palmProduct = heat.palmProduct;
+    const areas = Number.isFinite(fill) ? HeatLossEngine.areasFromModel(model, Number.isFinite(draft) ? draft : 0, fill) : null;
+    const result = HeatLossEngine.calculate({
+      model: model,
+      draft: draft,
+      tAir: numberOrNaN(heat.tAir),
+      tSea: numberOrNaN(heat.tSea),
+      tFwd: numberOrNaN(heat.tFwd),
+      tAft: numberOrNaN(heat.tAft),
+      windSpeed: numberOrNaN(heat.windSpeed),
+      shipSpeed: numberOrNaN(heat.shipSpeed),
+      cargoId: heat.cargoId,
+      tCargo: numberOrNaN(heat.tCargo),
+      fill: fill,
+      salinity: numberOrNaN(heat.salinity),
+      lambdaSteel: numberOrNaN(heat.lambdaSteel),
+      emissivity: numberOrNaN(heat.emissivity),
+      coilDistanceMm: numberOrNaN(heat.coilDistanceMm),
+      overrides: overrides
+    });
+    return { model: model, areas: areas, result: result, fillPct: fillPct };
+  }
+
+  function rowsHtml(rows) {
+    return rows.map(function (row) {
+      return "<tr><th>" + escapeHtml(row[0]) + "</th><td>" + escapeHtml(row[1]) + "</td></tr>";
+    }).join("");
+  }
+
+  function geometryRows(geometry) {
+    const rows = [
+      ["Length L (m)", geometry.L],
+      ["Breadth B (m)", geometry.B],
+      ["Depth D (m)", geometry.D],
+      ["Double-bottom height (m)", geometry.dbHeight],
+      ["Wing-tank width (m)", geometry.wingWidth],
+      ["Forward compartment length (m)", geometry.fwdLength],
+      ["Aft compartment length (m)", geometry.aftLength],
+      ["Longitudinal frame spacing (mm)", geometry.longSpacing],
+      ["Transverse frame spacing (mm)", geometry.transSpacing],
+      ["Deck members", "Above the deck"]
+    ];
+    CargoModel.MEMBER_DEFS.forEach(function (def) {
+      const member = geometry.members && geometry.members[def.id] ? geometry.members[def.id] : {};
+      const bits = ["Present: " + (member.present ? "yes" : "no")];
+      if (member.thickness != null) bits.push("thickness " + member.thickness + " mm");
+      if (member.height != null) bits.push("web height " + member.height + " mm");
+      if (member.every != null) bits.push("every " + member.every + " ordinary stations");
+      rows.push([def.label, bits.join(", ")]);
+    });
+    return rows;
+  }
+
+  function heatRows(heat) {
+    const cargo = HeatLossCargoes.cargoById(heat.cargoId);
+    return [
+      ["Draft (m)", heat.draft],
+      ["Air temperature (°C)", heat.tAir],
+      ["Sea temperature (°C)", heat.tSea],
+      ["Fill (%)", heat.fill],
+      ["Forward compartment air (°C)", heat.tFwd],
+      ["Aft compartment air (°C)", heat.tAft],
+      ["Wind speed (m/s)", heat.windSpeed],
+      ["Ship speed through water (m/s)", heat.shipSpeed],
+      ["Cargo", cargo ? cargo.label : heat.cargoId],
+      ["Cargo temperature (°C)", heat.tCargo],
+      ["Molasses type", heat.molassesType || "—"],
+      ["Brix", heat.brix || "—"],
+      ["Palm product", heat.palmProduct || "—"],
+      ["Density override (kg/m³)", heat.rho || "empty"],
+      ["Thermal expansion override (1/K)", heat.beta || "empty"],
+      ["Viscosity override (cS)", heat.viscosityCs || "empty"],
+      ["Distance under bottom coil (mm)", heat.coilDistanceMm],
+      ["Painted-steel emissivity", heat.emissivity],
+      ["Steel λ (W/mK)", heat.lambdaSteel],
+      ["Salinity (g/kg)", heat.salinity]
+    ];
+  }
+
+  function resultBlock(calc) {
+    const result = calc.result;
+    const areas = result.areas || calc.areas;
+    const fillRejected = Number.isFinite(calc.fillPct) && calc.fillPct > 98;
+    let split = "";
+    if (fillRejected) {
+      split = "<p>Fill was rejected. Fill cannot be greater than 98%.</p>";
+    } else if (areas) {
+      split = "<table><tbody>" + rowsHtml([
+        ["Draft (m)", fmt(result.draft, 2)],
+        ["Liquid height (m)", fmt(areas.fillH, 3)],
+        ["Ullage height (m)", fmt(areas.ullageHeight, 3)],
+        ["Side wet height (m)", fmt(areas.liquidSplit.wet, 2)],
+        ["Side dry height (m)", fmt(areas.liquidSplit.dry, 2)],
+        ["Port seawater area (m²)", fmt(areas.portLiquidWet.area, 1)],
+        ["Port air area (m²)", fmt(areas.portLiquidDry.area, 1)],
+        ["Bottom contact", areas.bottom.wet ? "seawater" : "air"]
+      ]) + "</tbody></table>";
+    } else {
+      split = "<p>The draft split was not calculated.</p>";
+    }
+
+    let total;
+    if (!result.surfaces || !result.surfaces.length) {
+      const why = result.reason || ((result.missing && result.missing.length) ? ("Missing input or property: " + result.missing.join(", ") + ".") : "The cargo calculation stopped.");
+      total = "No tank total is given. " + why;
+    } else if (result.complete) {
+      total = "Tank total: " + fmt(result.totalKw, 2) + " kW";
+    } else {
+      total = "No verified tank total. The partial sum of calculated surfaces is " + fmt(result.partialKw, 2) + " kW; stopped surfaces are shown as 0 kW and are not included.";
+    }
+
+    const surfaceRows = (result.surfaces || []).map(function (row) {
+      const q = Number.isFinite(row.qKw) ? fmt(row.qKw, 2) : "0";
+      const note = row.reason ? row.status + ": " + row.reason : row.status;
+      return "<tr><td>" + escapeHtml(row.label) + "</td><td>" + escapeHtml(fmt(row.area, 1)) + "</td><td>" + escapeHtml(q) + "</td><td>" + escapeHtml(note) + "</td></tr>";
+    }).join("");
+
+    const warnings = [];
+    if (result.missing && result.missing.length) warnings.push("Missing: " + result.missing.join(", "));
+    (result.warnings || []).forEach(function (item) { warnings.push(item); });
+    (result.surfaces || []).forEach(function (row) {
+      if (row.status === "stopped" && row.reason) warnings.push(row.label + ": " + row.reason);
+    });
+
+    return {
+      split: split,
+      total: total,
+      surfaces: surfaceRows,
+      warnings: warnings,
+      phase: result.phaseFinding || ""
+    };
+  }
+
+  function buildReportHtml(logo, project) {
+    const calc = calculateSaved(project);
+    const block = resultBlock(calc);
+    const when = new Date().toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+    const name = project.projectName || "Project";
+    return "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\" /><title>" + escapeHtml(name) + " cargo-model report</title><style>"
+      + "body{font-family:Segoe UI,sans-serif;color:#1c2b3a;margin:24px;}"
+      + "header{display:flex;gap:16px;align-items:center;border-bottom:1px solid #c5d4e4;padding-bottom:12px;}"
+      + "img{height:64px;width:auto;}"
+      + "h1{margin:0;font-size:22px;} h2{margin:18px 0 8px;font-size:16px;}"
+      + "p{margin:4px 0;} table{border-collapse:collapse;width:100%;margin-top:6px;}"
+      + "th,td{border:1px solid #c5d4e4;padding:4px 6px;text-align:left;vertical-align:top;font-size:12px;}"
+      + "th{width:38%;background:#f4f7fb;font-weight:600;}"
+      + ".total{font-size:16px;font-weight:600;}"
+      + "@media print{body{margin:12px;} img{height:56px;}}"
+      + "</style></head><body>"
+      + "<header><img src=\"" + logo + "\" alt=\"ARTI Engineering\" /><div><p>ARTI Engineering</p><h1>Cargo-region report</h1><p>Project name: " + escapeHtml(name) + "</p><p>" + escapeHtml(when) + "</p></div></header>"
+      + "<h2>Geometry inputs</h2><table><tbody>" + rowsHtml(geometryRows(project.geometry)) + "</tbody></table>"
+      + "<h2>Heat-loss inputs</h2><table><tbody>" + rowsHtml(heatRows(project.heatLoss)) + "</tbody></table>"
+      + "<h2>Draft split</h2>" + block.split
+      + "<h2>Heat-loss results</h2><p class=\"total\">" + escapeHtml(block.total) + "</p>"
+      + (block.phase ? "<p>Paraffin / solidification: " + escapeHtml(block.phase) + "</p>" : "")
+      + "<table><thead><tr><th>Surface</th><th>Area m²</th><th>kW</th><th>Status</th></tr></thead><tbody>" + block.surfaces + "</tbody></table>"
+      + "<h2>Warnings</h2><ul>" + block.warnings.map(function (item) { return "<li>" + escapeHtml(item) + "</li>"; }).join("") + "</ul>"
+      + "</body></html>";
+  }
+
+  function clearPrintFrame() {
+    const frame = document.getElementById("pdfPrintFrame");
+    if (frame) frame.remove();
+  }
+
+  function printReportHtml(html) {
+    clearPrintFrame();
+    const iframe = document.createElement("iframe");
+    iframe.id = "pdfPrintFrame";
+    iframe.title = "PDF report";
+    iframe.setAttribute("aria-hidden", "true");
+    iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none;";
+    document.body.appendChild(iframe);
+    const win = iframe.contentWindow;
+    const doc = iframe.contentDocument;
+    if (!win || !doc) throw new Error("Could not prepare the PDF report frame.");
+    win.addEventListener("afterprint", clearPrintFrame, { once: true });
+    doc.open();
+    doc.write(html);
+    doc.close();
+    window.requestAnimationFrame(function () {
+      setTimeout(function () {
+        win.focus();
+        win.print();
+      }, 250);
+    });
+  }
+
+  if (nameField) {
+    nameField.value = store.load().projectName;
+    nameField.addEventListener("input", function () {
+      const project = flushPage();
+      project.projectName = nameField.value;
+      store.save(project);
+    });
+  }
+
+  const writeBtn = document.getElementById("btnWriteFile");
+  const readBtn = document.getElementById("btnReadFile");
+  const pdfBtn = document.getElementById("btnPdf");
+
+  if (writeBtn) {
+    writeBtn.addEventListener("click", function () {
+      const project = flushPage();
+      downloadProject(project);
+      showStatus("Wrote " + store.FILE_NAME + ".", false);
+    });
+  }
+
+  if (readBtn && fileInput) {
+    readBtn.addEventListener("click", function () { fileInput.click(); });
+    fileInput.addEventListener("change", function () {
+      const file = fileInput.files && fileInput.files[0];
+      fileInput.value = "";
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function () {
+        const checked = store.validateFile(String(reader.result || ""));
+        if (!checked.ok) {
+          showStatus(checked.reason, true);
+          return;
+        }
+        applyProject(checked.project);
+        showStatus("Read " + file.name + ". The restored values were saved for the next session.", false);
+      };
+      reader.onerror = function () {
+        showStatus("The file could not be read.", true);
+      };
+      reader.readAsText(file);
+    });
+  }
+
+  if (pdfBtn) {
+    pdfBtn.addEventListener("click", function () {
+      pdfBtn.disabled = true;
+      const project = flushPage();
+      logoDataUrl().then(function (logo) {
+        const html = buildReportHtml(logo, project);
+        window.cargoProjectLastReport = html;
+        printReportHtml(html);
+      }).catch(function (err) {
+        showStatus("PDF report failed: " + (err && err.message ? err.message : err), true);
+      }).then(function () {
+        pdfBtn.disabled = false;
+      });
+    });
+  }
+
+  window.cargoProjectBuildReport = function () {
+    const project = flushPage();
+    return logoDataUrl().then(function (logo) {
+      const html = buildReportHtml(logo, project);
+      window.cargoProjectLastReport = html;
+      return html;
+    });
+  };
+})();

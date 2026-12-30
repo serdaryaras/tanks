@@ -9,6 +9,9 @@
     cargoSelect.appendChild(option);
   });
   cargoSelect.value = "crude-oil";
+  const savedProjectAtStart = CargoProjectStore.load();
+  const projectNameField = document.getElementById("projectName");
+  if (projectNameField) projectNameField.value = savedProjectAtStart.projectName;
 
   function fmt(n, d) {
     if (!Number.isFinite(n)) return "0";
@@ -21,16 +24,42 @@
     return Number(raw);
   }
 
+  const HEAT_IDS = ["draft", "tAir", "tSea", "fill", "tFwd", "tAft", "windSpeed", "shipSpeed", "tCargo", "molassesType", "brix", "palmProduct", "rho", "beta", "viscosityCs", "coilDistanceMm", "emissivity", "lambdaSteel", "salinity"];
+
   function geometryState() {
-    const state = CargoModel.clone(CargoModel.DEFAULTS);
-    try {
-      const saved = JSON.parse(localStorage.getItem("cargoModelState") || "null");
-      if (saved && typeof saved === "object") {
-        Object.keys(saved).forEach(function (key) { state[key] = saved[key]; });
-      }
-    } catch (err) { /* use default geometry when nothing is stored */ }
+    const project = CargoProjectStore.load();
+    const state = CargoModel.clone(project.geometry || CargoModel.DEFAULTS);
     state.deckMembers = "above";
     return state;
+  }
+
+  function readHeatLoss() {
+    const heat = CargoProjectStore.defaultHeatLoss();
+    HEAT_IDS.forEach(function (id) {
+      heat[id] = document.getElementById(id).value;
+    });
+    heat.cargoId = cargoSelect.value;
+    heat.tCargoAuto = document.getElementById("tCargo").dataset.auto === "1";
+    return heat;
+  }
+
+  function saveHeatLoss() {
+    const project = CargoProjectStore.load();
+    const nameField = document.getElementById("projectName");
+    if (nameField) project.projectName = nameField.value;
+    project.heatLoss = readHeatLoss();
+    CargoProjectStore.save(project);
+  }
+
+  function applyHeatLoss(heat) {
+    const saved = heat || CargoProjectStore.defaultHeatLoss();
+    cargoSelect.value = saved.cargoId || "crude-oil";
+    HEAT_IDS.forEach(function (id) {
+      if (saved[id] == null) return;
+      document.getElementById(id).value = saved[id];
+    });
+    document.getElementById("tCargo").dataset.auto = saved.tCargoAuto ? "1" : "0";
+    setCargoTemperature();
   }
 
   function setCargoTemperature() {
@@ -203,6 +232,8 @@
       if (row.status === "stopped" && row.reason) items.push(row.label + ": " + row.reason);
     });
     warnings.innerHTML = items.map(function (item) { return "<li>" + item + "</li>"; }).join("");
+    window.cargoHeatLossResult = result;
+    saveHeatLoss();
   }
 
   cargoSelect.addEventListener("change", function () {
@@ -220,6 +251,13 @@
     document.getElementById(id).addEventListener("change", calculate);
   });
   document.getElementById("btnCalc").addEventListener("click", calculate);
-  setCargoTemperature();
+  window.cargoProjectFlush = saveHeatLoss;
+  window.cargoProjectApply = function (project) {
+    applyHeatLoss(project && project.heatLoss);
+    calculate();
+  };
+  const savedProject = CargoProjectStore.load();
+  if (savedProject.heatLoss) applyHeatLoss(savedProject.heatLoss);
+  else setCargoTemperature();
   calculate();
 })();
