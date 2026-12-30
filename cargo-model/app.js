@@ -2,59 +2,59 @@
   "use strict";
 
   const ASSUMPTIONS = [
-    "Bütün ölçüler geçicidir ve arayüzden değiştirilebilir.",
-    "Ana boyutlar L, B, D, çift dip yüksekliği ve kanat tankı genişliği metre; yapı elemanı kalınlığı, gövde yüksekliği ve türetilmiş açıklıklar milimetredir.",
-    "Kargo bölgesi prizmatiktir: güverte şiyeri ve baş formu yok sayılır.",
-    "Yarı gemi kesiti merkez hattına göre aynalanır.",
-    "Çift dip, kanat tanklarının altına da uzanır. Kanat tankları iç dipten güverteye kadardır.",
-    "Kargo tankı altı yüzeyle kapanır: tank üstü, güverte, iskele iç cidar, sancak iç cidar, kıç uç ve baş uç. Bu yüzeylerde enine ve boyuna posta aralıklarından bir ızgara oluşur.",
-    "Yapı elemanları bu ızgara üzerinde oturur. Kullanıcı yalnızca boyuna posta arası ve enine posta arası girer; her eleman için ayrı aralık istenmez.",
-    "Kargo tankı içi yapı elemanı taşımaz. Dip elemanları çift dipte, borda elemanları kanat tankında, güverte elemanları güverte kaplamasının dışında durur.",
-    "Baş ve kıç perde elemanları kargo tankının karşı yüzünde, ilgili baş veya kıç kompartman tarafındadır.",
-    "Derin elemanlar uzunluk aralığı ile değil, her N adi istasyonda bir yerleştirilir. Varsayılan: derin posta, derin döşek ve derin kemere her 4 adi istasyonda bir.",
-    "Derin elemanın bulunduğu istasyonda aynı ailedeki adi eleman yerleştirilmez.",
-    "Eleman adedi girilmez. Izgara istasyonları adedi belirler; hesaplanan adet salt okunurdur.",
-    "Dipteki enine posta ve borda enine postaları çoğu gemide yoktur; varsayılan olarak kapalıdır. Derin döşek ve derin posta yine ızgara istasyonlarını kullanır.",
-    "Adi enine postalar varsa yalnızca gövde yüksekliği kadar uzanır. Derin döşekler çift dip yüksekliğini, derin postalar kanat tankı genişliğini tarar.",
-    "Döşek yüksekliği ve tülani yüksekliği çift dip yüksekliğini izler; ayrıca yazılmaz. Ara güverte / stringer kanat tankı genişliğini tarar.",
-    "Güverte yapısının açıklığı bölme genişliğini, iç cidar yüksekliği kargo yüksekliğini izler. Adi eleman gövde yüksekliği bir tarama ölçüsü olduğunda milimetre olarak girilir.",
-    "Boyuna postalar L120x12 olarak okundu: yükseklik 120 mm, kalınlık 12 mm.",
-    "İskele ve sancak kanat tankları aynıdır. İskele yapı girişleri sancağa uygulanır; sancak girişleri kilitlidir.",
-    "Levha kalınlıkları, iç cidar ve güverte eleman yükseklikleri net okunamadığı için geçici değerlerdir.",
-    "Sintine yarıçapı, braketler, menholler ve stifner alınları modellenmez.",
-    "Güverte tek cidarlıdır. Güverte boyuna postaları, enine postaları, derin kemereler ve güverte kirişleri kargo hacmine girmemesi için güverte kaplamasının üstündedir.",
-    "Uç perdeler prizmayı kapatmak için eklendi; çizimlerde kargo boyu ayrıca verilmediği için boy L kullanıldı.",
-    "Boyuna posta arası ve enine posta arası varsayılanı 600 mm’dir.",
-    "Baş kompartman kargo tankının başında, kıç kompartman kıçındadır. Boyları çizimde verilmediği için geçici varsayılan 6,00 m’dir ve arayüzden değiştirilir.",
-    "Baş perde kargo tankının başını kapatır ve baş kompartmana açılır. Kıç perde kargo tankının kıçını kapatır ve kıç kompartmana açılır.",
-    "Perde üzerinde boyuna eleman yükseklik yönünde uzanır. Perde ızgarası boyuna posta arası ile kurulur. Perde elemanları kompartman tarafındadır."
+    "All dimensions are provisional and can be changed in the interface.",
+    "Principal dimensions L, B, D, double-bottom height, and wing-tank width are in metres. Member thickness, web height, and derived spans are in millimetres.",
+    "The cargo region is prismatic: deck sheer and bow form are ignored.",
+    "The half-ship section is mirrored about the centreline.",
+    "The double bottom also extends under the wing tanks. Wing tanks run from the inner bottom to the deck.",
+    "The cargo tank is closed by six faces: tank top, deck, port inner hull, starboard inner hull, aft end, and forward end. Transverse and longitudinal frame spacing form a grid on these faces.",
+    "Structural members sit on this grid. The user enters only longitudinal and transverse frame spacing; a separate spacing is not requested for each member.",
+    "The cargo tank interior has no structural members. Bottom members sit in the double bottom, side members in the wing tanks, and deck members outside the deck plating.",
+    "Forward and aft bulkhead members are on the opposite face of the cargo tank, on the forward or aft compartment side.",
+    "Deep members are placed by station count, not by a length spacing. Default: web frame, deep floor, and deep beam at every 4th ordinary station.",
+    "At a station that has a deep member, the ordinary member of the same family is not placed.",
+    "Member count is not entered. Grid stations set the count; the calculated count is read-only.",
+    "Bottom transverse frames and side transverse frames are absent on most ships and are off by default. Deep floors and web frames still use the grid stations.",
+    "Ordinary transverse frames, when present, extend only by the web height. Deep floors span the double-bottom height, and web frames span the wing-tank width.",
+    "Floor height and girder height follow the double-bottom height and are not entered separately. The wing stringer spans the wing-tank width.",
+    "Deck-structure span follows the compartment breadth, and inner-hull height follows the cargo height. Ordinary-member web height is entered in millimetres when it is a scantling.",
+    "Longitudinals were read as L120x12: height 120 mm, thickness 12 mm.",
+    "Port and starboard wing tanks are the same. Port structure inputs are applied to starboard; starboard inputs are locked.",
+    "Plate thicknesses and inner-hull and deck member heights are provisional because they could not be read clearly.",
+    "Bilge radius, brackets, manholes, and stiffener end details are not modelled.",
+    "The deck is single-skin. Deck longitudinals, transverse frames, deep beams, and deck girders are above the deck plating so they do not enter the cargo volume.",
+    "End bulkheads were added to close the prism. Cargo length was not given separately on the drawings, so length L was used.",
+    "The default longitudinal and transverse frame spacing is 600 mm.",
+    "The forward compartment is at the forward end of the cargo tank, and the aft compartment is at the aft end. Their lengths were not given on the drawing, so the provisional default is 6.00 m and can be changed in the interface.",
+    "The forward bulkhead closes the forward end of the cargo tank and opens into the forward compartment. The aft bulkhead closes the aft end and opens into the aft compartment.",
+    "On a bulkhead, longitudinal members run in the height direction. The bulkhead grid is built from the longitudinal frame spacing. Bulkhead members are on the compartment side."
   ];
 
   const MAIN_FIELDS = [
-    { id: "L", label: "Boy L (m)", step: "0.01" },
-    { id: "B", label: "Genişlik B (m)", step: "0.01" },
-    { id: "D", label: "Yükseklik D (m)", step: "0.01" },
-    { id: "dbHeight", label: "Çift dip yüksekliği (m)", step: "0.001" },
-    { id: "wingWidth", label: "Kanat tankı genişliği (m)", step: "0.001" }
+    { id: "L", label: "Length L (m)", step: "0.01" },
+    { id: "B", label: "Breadth B (m)", step: "0.01" },
+    { id: "D", label: "Depth D (m)", step: "0.01" },
+    { id: "dbHeight", label: "Double-bottom height (m)", step: "0.001" },
+    { id: "wingWidth", label: "Wing-tank width (m)", step: "0.001" }
   ];
 
   const COMPARTMENT_FIELDS = [
-    { id: "aftLength", label: "Kıç kompartman boyu (m)", step: "0.01" },
-    { id: "fwdLength", label: "Baş kompartman boyu (m)", step: "0.01" }
+    { id: "aftLength", label: "Aft compartment length (m)", step: "0.01" },
+    { id: "fwdLength", label: "Forward compartment length (m)", step: "0.01" }
   ];
 
   const SPACING_FIELDS = [
-    { id: "longSpacing", label: "Boyuna posta arası (mm)", step: "1" },
-    { id: "transSpacing", label: "Enine posta arası (mm)", step: "1" }
+    { id: "longSpacing", label: "Longitudinal frame spacing (mm)", step: "1" },
+    { id: "transSpacing", label: "Transverse frame spacing (mm)", step: "1" }
   ];
 
   const GROUPS = [
-    { id: "bottom", title: "Dip yapısı" },
-    { id: "wingPort", title: "İskele kanat tankı", sourceGroup: "side" },
-    { id: "wingStarboard", title: "Sancak kanat tankı", sourceGroup: "side", locked: true },
-    { id: "deck", title: "Güverte" },
-    { id: "fwdBulkhead", title: "Baş perde" },
-    { id: "aftBulkhead", title: "Kıç perde" }
+    { id: "bottom", title: "Bottom structure" },
+    { id: "wingPort", title: "Port wing tank", sourceGroup: "side" },
+    { id: "wingStarboard", title: "Starboard wing tank", sourceGroup: "side", locked: true },
+    { id: "deck", title: "Deck" },
+    { id: "fwdBulkhead", title: "Forward bulkhead" },
+    { id: "aftBulkhead", title: "Aft bulkhead" }
   ];
 
   const FILTER_GROUPS = {
@@ -92,17 +92,17 @@
       Object.keys(saved).forEach(function (key) { state[key] = saved[key]; });
       state.deckMembers = "above";
     }
-  } catch (err) { /* kayıt yoksa varsayılan geometri kullanılır */ }
+  } catch (err) { /* use default geometry when nothing is stored */ }
   const canvas = document.getElementById("view");
   const viewer = new CargoViewer(canvas);
   let currentFilter = "all";
 
   function fmt(n, d) {
-    return Number(n).toLocaleString("tr-TR", { maximumFractionDigits: d == null ? 2 : d });
+    return Number(n).toLocaleString("en-US", { maximumFractionDigits: d == null ? 2 : d });
   }
 
   function fmtMm(n, d) {
-    return Number(n).toLocaleString("tr-TR", { maximumFractionDigits: d == null ? 0 : d, useGrouping: false });
+    return Number(n).toLocaleString("en-US", { maximumFractionDigits: d == null ? 0 : d, useGrouping: false });
   }
 
   function memberVisible(def, filter) {
@@ -207,7 +207,7 @@
       });
     }
     check.appendChild(cb);
-    check.appendChild(document.createTextNode("Var"));
+    check.appendChild(document.createTextNode("Present"));
     head.appendChild(title);
     head.appendChild(check);
     box.appendChild(head);
@@ -217,7 +217,7 @@
 
     function addCountField() {
       const countLabel = document.createElement("label");
-      countLabel.textContent = "Hesaplanan adet";
+      countLabel.textContent = "Calculated count";
       const countOut = document.createElement("output");
       countOut.className = "readonly";
       countOut.dataset.count = def.id;
@@ -228,23 +228,23 @@
     }
 
     if (def.kind === "plate") {
-      addNumberField(grid, def, "thickness", "Kalınlık (mm)", "0.1", locked);
-      addReadonly(grid, def.id, "span", def.id === "sideInnerHull" || def.id === "sideShell" ? "Yükseklik (mm)" : "Açıklık (mm)", locked);
-      addReadonly(grid, def.id, "length", "Boy (mm)", locked);
+      addNumberField(grid, def, "thickness", "Thickness (mm)", "0.1", locked);
+      addReadonly(grid, def.id, "span", def.id === "sideInnerHull" || def.id === "sideShell" ? "Height (mm)" : "Span (mm)", locked);
+      addReadonly(grid, def.id, "length", "Length (mm)", locked);
       addCountField();
     } else if (def.role === "deep") {
-      addNumberField(grid, def, "every", "Her N adi istasyon", "1", locked);
-      addNumberField(grid, def, "thickness", "Kalınlık (mm)", "0.1", locked);
-      if (def.heightMode === "scantling") addNumberField(grid, def, "height", "Gövde yüksekliği (mm)", "1", locked);
-      addReadonly(grid, def.id, "spacing", "Hesaplanan aralık (mm)", locked);
-      addReadonly(grid, def.id, "span", def.id === "wingStringers" ? "Genişlik (mm)" : "Açıklık (mm)", locked);
-      if (def.heightMode === "db") addReadonly(grid, def.id, "height", "Yükseklik (mm)", locked);
-      if (def.heightMode === "wing") addReadonly(grid, def.id, "height", "Kanat genişliği (mm)", locked);
+      addNumberField(grid, def, "every", "Every N ordinary stations", "1", locked);
+      addNumberField(grid, def, "thickness", "Thickness (mm)", "0.1", locked);
+      if (def.heightMode === "scantling") addNumberField(grid, def, "height", "Web height (mm)", "1", locked);
+      addReadonly(grid, def.id, "spacing", "Calculated spacing (mm)", locked);
+      addReadonly(grid, def.id, "span", def.id === "wingStringers" ? "Width (mm)" : "Span (mm)", locked);
+      if (def.heightMode === "db") addReadonly(grid, def.id, "height", "Height (mm)", locked);
+      if (def.heightMode === "wing") addReadonly(grid, def.id, "height", "Wing width (mm)", locked);
       addCountField();
     } else {
-      addNumberField(grid, def, "thickness", "Kalınlık (mm)", "0.1", locked);
-      if (def.heightMode === "scantling") addNumberField(grid, def, "height", "Gövde yüksekliği (mm)", "1", locked);
-      addReadonly(grid, def.id, "span", def.bulkhead && def.kind === "longitudinal" ? "Yükseklik (mm)" : "Açıklık (mm)", locked);
+      addNumberField(grid, def, "thickness", "Thickness (mm)", "0.1", locked);
+      if (def.heightMode === "scantling") addNumberField(grid, def, "height", "Web height (mm)", "1", locked);
+      addReadonly(grid, def.id, "span", def.bulkhead && def.kind === "longitudinal" ? "Height (mm)" : "Span (mm)", locked);
       addCountField();
     }
     box.appendChild(grid);
@@ -264,17 +264,17 @@
       if (group.locked) {
         const note = document.createElement("p");
         note.className = "hint";
-        note.textContent = "Sancak kanat tankı iskele ile aynıdır. Değerler salt okunurdur ve iskele girişlerini izler.";
+        note.textContent = "The starboard wing tank matches the port wing tank. Values are read-only and follow the port inputs.";
         section.appendChild(note);
       }
       if (group.id === "deck") {
         const deckWrap = document.createElement("div");
         deckWrap.className = "stack-fields";
         const deckLabel = document.createElement("label");
-        deckLabel.textContent = "Güverte elemanları konumu";
+        deckLabel.textContent = "Deck member position";
         const deckSelect = document.createElement("select");
         deckSelect.id = "deckMembersPanel";
-        deckSelect.innerHTML = '<option value="above">Güvertenin üstünde</option>';
+        deckSelect.innerHTML = '<option value="above">Above the deck</option>';
         deckSelect.value = "above";
         deckSelect.addEventListener("change", function (event) {
           setDeckMembers(event.target.value);
@@ -287,8 +287,8 @@
         const note = document.createElement("p");
         note.className = "hint";
         note.textContent = group.id === "fwdBulkhead"
-          ? "Baş perde kargo tankının başını kapatır. Elemanlar kargo tarafında değil, baş kompartman tarafındadır. Boyuna elemanlar yükseklik yönünde uzanır."
-          : "Kıç perde kargo tankının kıçını kapatır. Elemanlar kargo tarafında değil, kıç kompartman tarafındadır. Boyuna elemanlar yükseklik yönünde uzanır.";
+          ? "The forward bulkhead closes the forward end of the cargo tank. Members are not on the cargo side; they are on the forward-compartment side. Longitudinal members run in the height direction."
+          : "The aft bulkhead closes the aft end of the cargo tank. Members are not on the cargo side; they are on the aft-compartment side. Longitudinal members run in the height direction.";
         section.appendChild(note);
       }
 
@@ -354,7 +354,7 @@
     viewer.setModel(model);
     window.cargoModelData = model.heatLossReady;
     window.cargoModelFull = model;
-    try { localStorage.setItem("cargoModelState", JSON.stringify(state)); } catch (err) { /* tarayıcı deposu yoksa hesap sayfası varsayılanı kullanır */ }
+    try { localStorage.setItem("cargoModelState", JSON.stringify(state)); } catch (err) { /* the heat-loss page uses defaults if browser storage is unavailable */ }
 
     const warn = document.getElementById("warnings");
     if (model.warnings.length) {
@@ -367,36 +367,36 @@
 
     const env = model.envelope;
     document.getElementById("summary").innerHTML = [
-      ["Kargo eni", fmt(env.cargoBreadth) + " m"],
-      ["Kargo yüksekliği", fmt(env.cargoHeight) + " m"],
-      ["Kargo hacmi", fmt(model.volumes.cargo_m3, 1) + " m³"],
-      ["İskele kanat tankı", fmt(model.volumes.wingPort_m3, 1) + " m³"],
-      ["Sancak kanat tankı", fmt(model.volumes.wingStarboard_m3, 1) + " m³"],
-      ["Çift dip hacmi", fmt(model.volumes.doubleBottom_m3, 1) + " m³"],
-      ["Kıç kompartman", fmt(model.volumes.aftCompartment_m3, 1) + " m³"],
-      ["Baş kompartman", fmt(model.volumes.fwdCompartment_m3, 1) + " m³"],
-      ["Prizma hacmi", fmt(model.volumes.prism_m3, 1) + " m³"]
+      ["Cargo breadth", fmt(env.cargoBreadth) + " m"],
+      ["Cargo height", fmt(env.cargoHeight) + " m"],
+      ["Cargo volume", fmt(model.volumes.cargo_m3, 1) + " m³"],
+      ["Port wing tank", fmt(model.volumes.wingPort_m3, 1) + " m³"],
+      ["Starboard wing tank", fmt(model.volumes.wingStarboard_m3, 1) + " m³"],
+      ["Double-bottom volume", fmt(model.volumes.doubleBottom_m3, 1) + " m³"],
+      ["Aft compartment", fmt(model.volumes.aftCompartment_m3, 1) + " m³"],
+      ["Forward compartment", fmt(model.volumes.fwdCompartment_m3, 1) + " m³"],
+      ["Prism volume", fmt(model.volumes.prism_m3, 1) + " m³"]
     ].map(function (item) {
       return '<div class="stat"><span>' + item[0] + "</span><strong>" + item[1] + "</strong></div>";
     }).join("");
 
     table(
       document.getElementById("plateTable"),
-      ["Eleman", "Var", "Adet", "Kalınlık (mm)", "Yükseklik / açıklık (mm)", "Alan (m²)"],
+      ["Member", "Present", "Count", "Thickness (mm)", "Height / span (mm)", "Area (m²)"],
       model.plates.filter(function (p) {
         const def = CargoModel.MEMBER_DEFS.find(function (item) { return item.id === p.id; });
         return (def && def.kind === "plate") || p.id === "aftCompartment" || p.id === "fwdCompartment";
       }).map(function (p) {
-        return [p.label, p.present ? "Evet" : "Hayır", p.count, fmtMm(p.thickness_m * 1000, 1), fmtMm(p.height_m * 1000, 0), fmt(p.area_m2, 1)];
+        return [p.label, p.present ? "Yes" : "No", p.count, fmtMm(p.thickness_m * 1000, 1), fmtMm(p.height_m * 1000, 0), fmt(p.area_m2, 1)];
       })
     );
 
     table(
       document.getElementById("memberTable"),
-      ["Eleman", "Var", "Hesaplanan adet", "Yerleşen", "Aralık / N", "Izgara aralığı (mm)", "Kalınlık (mm)", "Yükseklik (mm)", "Açıklık (mm)"],
+      ["Member", "Present", "Calculated count", "Placed", "Spacing / N", "Grid spacing (mm)", "Thickness (mm)", "Height (mm)", "Span (mm)"],
       model.members.filter(function (m) { return m.kind !== "plate"; }).map(function (m) {
-        const spacingText = m.every ? ("her " + m.every) : fmt(m.spacing_mm, 0);
-        return [m.label, m.present ? "Evet" : "Hayır", m.count, m.placedCount, spacingText, fmtMm(m.fittedSpacing_m * 1000, 0), fmtMm(m.thickness_m * 1000, 1), fmtMm(m.height_m * 1000, 0), fmtMm(m.span_m * 1000, 0)];
+        const spacingText = m.every ? ("every " + m.every) : fmt(m.spacing_mm, 0);
+        return [m.label, m.present ? "Yes" : "No", m.count, m.placedCount, spacingText, fmtMm(m.fittedSpacing_m * 1000, 0), fmtMm(m.thickness_m * 1000, 1), fmtMm(m.height_m * 1000, 0), fmtMm(m.span_m * 1000, 0)];
       })
     );
 
@@ -411,18 +411,18 @@
     });
 
     syncStarboardMirrors();
-    document.getElementById("statusLine").textContent = model.solids.length + " parça · ızgara " + (model.grid && model.grid.lineCount ? model.grid.lineCount : 0);
+    document.getElementById("statusLine").textContent = model.solids.length + " parts · grid " + (model.grid && model.grid.lineCount ? model.grid.lineCount : 0);
     syncHideButton();
   }
 
   function syncHideButton() {
     const hidden = !document.getElementById("visOuter").checked;
-    const label = hidden ? "Dış kaplamayı göster" : "Dış kaplamayı gizle";
+    const label = hidden ? "Show outer shell" : "Hide outer shell";
     document.getElementById("btnHideOuter").textContent = label;
     document.getElementById("btnHideOuterView").textContent = label;
     document.getElementById("statusLine").textContent = hidden
-      ? document.getElementById("statusLine").textContent.replace(/ · dış kaplama gizli$/, "") + " · dış kaplama gizli"
-      : document.getElementById("statusLine").textContent.replace(/ · dış kaplama gizli$/, "");
+      ? document.getElementById("statusLine").textContent.replace(/ · outer shell hidden$/, "") + " · outer shell hidden"
+      : document.getElementById("statusLine").textContent.replace(/ · outer shell hidden$/, "");
   }
 
   function bindVisibility() {
@@ -468,7 +468,7 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "kargo-bolgesi-model.json";
+    a.download = "cargo-region-model.json";
     a.click();
     URL.revokeObjectURL(url);
   });

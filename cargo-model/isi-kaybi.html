@@ -1,91 +1,92 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Kargo tankı ısı kaybı</title>
+    <title>Cargo tank heat loss</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <header class="top">
       <div>
-        <p class="eyebrow">Isı kaybı hesabı</p>
-        <h1>Kargo tankı ısı kaybı</h1>
-        <p class="lead">Geometri kargo modeli sayfasından gelir. Draft, hava sıcaklığı ve deniz suyu sıcaklığı bu sayfada girilir. Draft her yüzeyi deniz teması ve hava teması olarak ayırır. Sonuçlar kW’dir.</p>
+        <p class="eyebrow">Heat-loss calculation</p>
+        <h1>Cargo tank heat loss</h1>
+        <p class="lead">Geometry comes from the cargo-model page. Draft, air temperature, and sea temperature are entered on this page. Draft splits each surface into seawater contact and air contact. Results are in kW.</p>
       </div>
       <nav class="page-nav">
-        <a href="index.html">Geometri</a>
-        <a href="isi-kaybi.html" aria-current="page">Isı kaybı</a>
+        <a href="index.html">Geometry</a>
+        <a href="isi-kaybi.html" aria-current="page">Heat loss</a>
       </nav>
     </header>
 
     <div class="layout heat-layout">
       <aside class="panel controls">
         <section>
-          <h2>Sınır şartları</h2>
-          <p class="hint">Draft girilmeden hesap yapılmaz. Aşağıdaki draft geçici varsayılandır ve düzenlenebilir. Sıcaklıklar °C’dir.</p>
+          <h2>Boundary conditions</h2>
+          <p class="hint">The calculation needs a draft. The draft below is a provisional default and can be edited. Temperatures are in °C.</p>
           <div class="grid-2">
             <label>Draft (m)
               <input id="draft" type="number" step="0.01" min="0" value="4.50" />
             </label>
-            <label>Hava sıcaklığı (°C)
+            <label>Air temperature (°C)
               <input id="tAir" type="number" step="0.1" value="15" />
             </label>
-            <label>Deniz suyu sıcaklığı (°C)
+            <label>Sea temperature (°C)
               <input id="tSea" type="number" step="0.1" value="10" />
             </label>
-            <label>Doluluk (%)
+            <label>Fill (%)
               <input id="fill" type="number" step="1" min="1" max="100" value="100" />
             </label>
           </div>
-          <p class="provisional">Geçici varsayılanlar: draft 4,50 m, hava 15 °C, deniz 10 °C, doluluk %100. Hepsi düzenlenebilir.</p>
+          <p class="provisional">Default values: draft 4.50 m, air 15 °C, sea 10 °C, fill 100%. All of these can be edited.</p>
         </section>
         <section>
-          <h2>Kargo</h2>
-          <p class="hint">Liste HeatlossTNO’daki on bir kargodur. Ham petrol ve HFO için yoğunluk, genleşme, viskozite, cp ve λ o depodaki bağıntılardan gelir. Diğer dokuz kargoda yoğunluk ve genleşme yoktur; viskozite yalnız 40 °C’dedir. Eksik özellik başka üründen doldurulmaz.</p>
+          <h2>Cargo</h2>
+          <p class="hint">The list is the eleven HeatlossTNO cargoes. Crude oil and HFO use the mineral-oil correlations from that repository. The other cargoes use the sourced tables named in the result notes. A property from one cargo is not copied onto another. Leave the override fields empty to use the sourced values.</p>
           <div class="stack-fields">
-            <label>Kargo
+            <label>Cargo
               <select id="cargoId"></select>
             </label>
-            <label>Kargo sıcaklığı (°C)
+            <label>Cargo temperature (°C)
               <input id="tCargo" type="number" step="0.1" />
             </label>
           </div>
           <div class="grid-2">
-            <label>Yoğunluk ρ (kg/m³)
-              <input id="rho" type="number" step="0.1" min="0" placeholder="eksikse girin" />
+            <label>Density ρ (kg/m³)
+              <input id="rho" type="number" step="0.1" min="0" placeholder="optional override" />
             </label>
-            <label>Isıl genleşme β (1/K)
-              <input id="beta" type="number" step="0.000001" min="0" placeholder="eksikse girin" />
+            <label>Thermal expansion β (1/K)
+              <input id="beta" type="number" step="0.000001" min="0" placeholder="optional override" />
             </label>
-            <label>Viskozite (cS)
-              <input id="viscosityCs" type="number" step="0.1" min="0" placeholder="eksikse girin" />
+            <label>Viscosity (cS)
+              <input id="viscosityCs" type="number" step="0.1" min="0" placeholder="optional override" />
             </label>
-            <label>Dip durgun tabaka (mm)
-              <input id="bottomLayerMm" type="number" step="1" min="0" placeholder="kangal yoksa girin" />
+            <label>Distance under bottom coil (mm)
+              <input id="coilDistanceMm" type="number" step="1" min="0" value="200" />
             </label>
           </div>
+          <p class="provisional">The distance under the bottom heating coil defaults to 200 mm and can be edited. TNO 86 M printed p. 9 takes the stagnant layer under the coil as about 3/4 of this distance.</p>
         </section>
         <section>
-          <h2>Yapı ve ortam</h2>
+          <h2>Structure and surroundings</h2>
           <div class="grid-2">
-            <label>Boyalı çelik emisivitesi
-              <input id="emissivity" type="number" step="0.01" min="0.01" max="0.99" placeholder="gerekli" />
+            <label>Painted-steel emissivity
+              <input id="emissivity" type="number" step="0.01" min="0.01" max="0.99" value="0.90" />
             </label>
-            <label>Çelik λ (W/mK)
+            <label>Steel λ (W/mK)
               <input id="lambdaSteel" type="number" step="0.1" min="1" value="52" />
             </label>
-            <label>Tuzluluk (g/kg)
+            <label>Salinity (g/kg)
               <input id="salinity" type="number" step="0.1" min="0.1" max="159" value="35" />
             </label>
           </div>
-          <p class="provisional">Çelik λ = 52 W/mK Pachis 2018 s.38 değeridir ve geçicidir. Tuzluluk 35 g/kg geçicidir. Emisivite boya verisi olmadığı için boş bırakılır; Pachis’in boyasız 0,2 değeri kopyalanmaz.</p>
+          <p class="provisional" id="emissivitySource">Emissivity 0.90: BS 5422:2009 surface-emissivity table, as reproduced in Rockwool, The thickness of Rockwool insulation, “Steel, black painted”. The same table gives paint of other colours 0.90, white paint 0.85, and black paint 0.95. Unpainted-steel 0.2 from Pachis is not used. Steel λ = 52 W/mK is the Pachis 2018 p. 38 value and is a provisional default. Salinity 35 g/kg is a provisional default.</p>
           <div class="btn-row">
-            <button type="button" id="btnCalc" class="btn">Hesapla</button>
+            <button type="button" id="btnCalc" class="btn">Calculate</button>
           </div>
         </section>
         <section>
-          <h2>Geometri özeti</h2>
+          <h2>Geometry summary</h2>
           <div id="geomSummary" class="summary"></div>
         </section>
       </aside>
@@ -93,12 +94,13 @@
       <main class="stage heat-stage">
         <div id="statusBox" class="warnings hidden"></div>
         <section class="results heat-results">
-          <h2>Draft ayrımı</h2>
+          <h2>Draft split</h2>
           <div id="splitSummary" class="summary"></div>
-          <h2>Yüzey kayıpları</h2>
+          <h2>Surface losses</h2>
           <div id="totalLine" class="total-line"></div>
+          <div id="phaseLine" class="provisional"></div>
           <div class="table-wrap"><table id="surfaceTable"></table></div>
-          <h3>Uyarılar ve duran parçalar</h3>
+          <h3>Warnings and stopped items</h3>
           <ul class="assumptions" id="warningList"></ul>
         </section>
       </main>

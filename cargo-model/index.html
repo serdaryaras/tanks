@@ -1,108 +1,108 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Kargo bölgesi 3B model</title>
+    <title>Cargo region 3D model</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <header class="top">
       <div>
-        <p class="eyebrow">Yapısal model · ısı kaybı hazırlığı</p>
-        <h1>Çift cidarlı tanker kargo bölgesi</h1>
-        <p class="lead">Prizmatik yarı gemi modeli, merkez hattına göre aynalanır. Ana boyutlar metre, yapı elemanları milimetredir. Kargo tankı içi eleman taşımaz. Isı kaybı ikinci sayfadadır.</p>
+        <p class="eyebrow">Structural model · heat-loss preparation</p>
+        <h1>Double-hull tanker cargo region</h1>
+        <p class="lead">The prismatic half-ship model is mirrored about the centreline. Principal dimensions are in metres and structural members are in millimetres. The cargo tank interior has no members. Heat loss is on the second page.</p>
       </div>
       <nav class="page-nav">
-        <a href="index.html" aria-current="page">Geometri</a>
-        <a href="isi-kaybi.html">Isı kaybı</a>
+        <a href="index.html" aria-current="page">Geometry</a>
+        <a href="isi-kaybi.html">Heat loss</a>
       </nav>
     </header>
 
     <div class="layout">
       <aside class="panel controls">
         <section>
-          <h2>Ana boyutlar</h2>
+          <h2>Principal dimensions</h2>
           <div class="grid-2" id="mainFields"></div>
         </section>
         <section>
-          <h2>Kompartmanlar</h2>
-          <p class="hint">Baş ve kıç kompartman boyları çizimde verilmediği için geçici varsayılan 6,00 m’dir. Değerler düzenlenebilir. Baş perde kargo tankının başını kapatır ve baş kompartmana açılır; kıç perde aynı işi kıç kompartman için yapar.</p>
+          <h2>Compartments</h2>
+          <p class="hint">Forward and aft compartment lengths were not given on the drawing, so the provisional default is 6.00 m. The values can be edited. The forward bulkhead closes the forward end of the cargo tank and opens into the forward compartment; the aft bulkhead does the same for the aft compartment.</p>
           <div class="grid-2" id="compartmentFields"></div>
         </section>
         <section>
-          <h2>Posta aralıkları</h2>
-          <p class="hint">Önce kargo bölgesi boyu, genişliği, yüksekliği, çift dip yüksekliği ve kanat tankı genişliği girilir. Izgara yalnızca boyuna posta arası ve enine posta arası ile kurulur. Varsayılan aralık 600 mm’dir.</p>
+          <h2>Frame spacing</h2>
+          <p class="hint">First enter cargo-region length, breadth, depth, double-bottom height, and wing-tank width. The grid is built only from longitudinal frame spacing and transverse frame spacing. The default spacing is 600 mm.</p>
           <div class="grid-2" id="spacingFields"></div>
         </section>
         <section>
-          <h2>Görünüm</h2>
+          <h2>View</h2>
           <div class="stack-fields">
-            <label>Bölge süzgeci
+            <label>Region filter
               <select id="viewFilter">
-                <option value="all">Tümü</option>
-                <option value="bottom">Yalnız dip yapısı</option>
-                <option value="wingPort">Yalnız iskele kanat tankı</option>
-                <option value="wingStarboard">Yalnız sancak kanat tankı</option>
-                <option value="cargo">Yalnız kargo tankı</option>
-                <option value="deck">Yalnız güverte</option>
-                <option value="fwdComp">Yalnız baş kompartman</option>
-                <option value="aftComp">Yalnız kıç kompartman</option>
+                <option value="all">All</option>
+                <option value="bottom">Bottom structure only</option>
+                <option value="wingPort">Port wing tank only</option>
+                <option value="wingStarboard">Starboard wing tank only</option>
+                <option value="cargo">Cargo tank only</option>
+                <option value="deck">Deck only</option>
+                <option value="fwdComp">Forward compartment only</option>
+                <option value="aftComp">Aft compartment only</option>
               </select>
             </label>
-            <label>Güverte elemanları
+            <label>Deck members
               <select id="deckMembers">
-                <option value="above">Güvertenin üstünde</option>
+                <option value="above">Above the deck</option>
               </select>
             </label>
           </div>
           <div class="stack-fields checks">
-            <label class="check"><input id="visOuter" type="checkbox" checked /> Dış kaplama</label>
-            <label class="check"><input id="visInner" type="checkbox" checked /> İç cidar ve iç dip</label>
-            <label class="check"><input id="visStructure" type="checkbox" checked /> İç yapı</label>
-            <label class="check"><input id="visGrid" type="checkbox" checked /> Kargo tankı ızgarası</label>
-            <label class="check"><input id="visVolumes" type="checkbox" /> Tank hacimleri</label>
+            <label class="check"><input id="visOuter" type="checkbox" checked /> Outer shell</label>
+            <label class="check"><input id="visInner" type="checkbox" checked /> Inner hull and inner bottom</label>
+            <label class="check"><input id="visStructure" type="checkbox" checked /> Internal structure</label>
+            <label class="check"><input id="visGrid" type="checkbox" checked /> Cargo-tank grid</label>
+            <label class="check"><input id="visVolumes" type="checkbox" /> Tank volumes</label>
           </div>
-          <p class="hint">Döndürmek için sürükleyin, yakınlaştırmak için tekerlek veya iki parmak kullanın. 3B görünüm üzerinde kaydırma sayfayı kaydırmaz. İç yapıyı görmek için dış kaplamayı gizleyin. Bölge süzgeci seçilen bölmenin kaplama, yapı ve ilgili veri girişlerini bırakır; dış kaplama gizleme bu süzgeçle birlikte çalışır. Güverte elemanları kaplamanın üstündedir. Kargo tankının altı yüzeyi posta ızgarasıyla çerçeveli görünür; ızgara yapı elemanı değildir. Baş ve kıç perde elemanları kompartman tarafındadır ve boyuna eleman yükseklik yönünde uzanır.</p>
+          <p class="hint">Drag to rotate. Use the wheel or two fingers to zoom. Scrolling over the 3D view does not scroll the page. Hide the outer shell to see the internal structure. The region filter keeps the plating, structure, and inputs of the selected space; hiding the outer shell still works with that filter. Deck members are outside the plating. The six faces of the cargo tank are framed by the frame grid; the grid is not a structural member. Forward and aft bulkhead members are on the compartment side, and longitudinal members run in the height direction.</p>
           <div class="btn-row">
-            <button type="button" id="btnHideOuter" class="btn">Dış kaplamayı gizle</button>
-            <button type="button" id="btnReset" class="btn">Varsayılanlara dön</button>
-            <button type="button" id="btnExport" class="btn secondary">Model verisini indir</button>
+            <button type="button" id="btnHideOuter" class="btn">Hide outer shell</button>
+            <button type="button" id="btnReset" class="btn">Restore defaults</button>
+            <button type="button" id="btnExport" class="btn secondary">Download model data</button>
           </div>
         </section>
         <section>
-          <h2>Elemanlar</h2>
-          <p class="hint">Her eleman yanındaki kutuyla açılıp kapanır. Kalınlık ve tarama ölçüsü olan gövde yüksekliği milimetre olarak girilir. Döşek ve tülani yüksekliği çift dip yüksekliğini, diğer topolojik açıklıklar bölme genişliği veya yüksekliğini izler ve salt okunurdur. Derin eleman, her N adi istasyonda bir yerleşir. Dip enine postası ve borda enine postaları varsayılan olarak kapalıdır. Sancak kanat tankı iskele ile aynıdır ve kilitlidir. Derin eleman istasyonunda aynı ailedeki adi eleman yoktur. Baş ve kıç perde elemanları kompartman tarafında, kargo tankı ızgarasına oturur.</p>
+          <h2>Members</h2>
+          <p class="hint">Each member is switched on or off with the box beside it. Thickness, and web height where that is a scantling, are entered in millimetres. Floor and girder height follow the double-bottom height. Other topological spans follow the compartment width or height and are read-only. A deep member is placed at every Nth ordinary station. Bottom transverse frames and side transverse frames are off by default. The starboard wing tank matches the port wing tank and is locked. At a deep-member station the ordinary member of the same family is omitted. Forward and aft bulkhead members sit on the compartment side and on the cargo-tank grid.</p>
           <ul class="legend">
-            <li><span class="swatch transverse"></span> Enine eleman</li>
-            <li><span class="swatch longitudinal"></span> Boyuna eleman</li>
-            <li><span class="swatch deep-transverse"></span> Derin enine</li>
-            <li><span class="swatch deep-longitudinal"></span> Derin boyuna</li>
+            <li><span class="swatch transverse"></span> Transverse member</li>
+            <li><span class="swatch longitudinal"></span> Longitudinal member</li>
+            <li><span class="swatch deep-transverse"></span> Deep transverse</li>
+            <li><span class="swatch deep-longitudinal"></span> Deep longitudinal</li>
           </ul>
           <div id="memberFields"></div>
         </section>
         <section>
-          <h2>Kabuller</h2>
+          <h2>Assumptions</h2>
           <ul class="assumptions" id="assumptions"></ul>
         </section>
       </aside>
 
       <main class="stage">
         <div class="view-bar">
-          <strong>3B görünüm</strong>
+          <strong>3D view</strong>
           <div class="view-actions">
-            <button type="button" id="btnHideOuterView" class="btn">Dış kaplamayı gizle</button>
-            <span id="statusLine">Hazır</span>
+            <button type="button" id="btnHideOuterView" class="btn">Hide outer shell</button>
+            <span id="statusLine">Ready</span>
           </div>
         </div>
-        <canvas id="view" aria-label="Kargo bölgesi üç boyutlu görünümü"></canvas>
+        <canvas id="view" aria-label="Three-dimensional view of the cargo region"></canvas>
         <div id="warnings" class="warnings hidden"></div>
         <section class="results">
-          <h2>Model özeti</h2>
+          <h2>Model summary</h2>
           <div id="summary" class="summary"></div>
-          <h3>Levha alanları</h3>
+          <h3>Plate areas</h3>
           <div class="table-wrap"><table id="plateTable"></table></div>
-          <h3>Eleman sayıları</h3>
+          <h3>Member counts</h3>
           <div class="table-wrap"><table id="memberTable"></table></div>
         </section>
       </main>

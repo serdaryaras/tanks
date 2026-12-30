@@ -17,7 +17,7 @@
     return y0 + (x - x0) * (y1 - y0) / (x1 - x0);
   }
 
-  // Engineering ToolBox, kuru hava, 1 atm, 250–375 K.
+  // Engineering ToolBox, dry air, 1 atm, 250–375 K.
   // https://www.engineeringtoolbox.com/dry-air-properties-d_973.html
   const AIR_TABLE = [
     { t: -23.15, cp: 1003.1, mu: 1.599e-5, lambda: 0.02227, rho: 1.412 },
@@ -53,7 +53,6 @@
   }
 
   // Sharqawy, Lienhard, Zubair 2010, Desalination and Water Treatment 16:354–380.
-  // Eq.8 yoğunluk S kg/kg; Eq.9 cp S g/kg; Eq.13 iletkenlik S g/kg, sonuç mW; Eq.22–23 viskozite S kg/kg.
   function seawaterProps(tC, salinityGkg) {
     const t = tC;
     const sKg = salinityGkg / 1000;
@@ -86,49 +85,49 @@
   }
 
   function churchillChu(ra, pr) {
-    // Budiša vd. 2023, basılı s.567, Tablo 1, Denklem 7. 10^4 ≤ Ra < 10^13. Film sıcaklığı.
-    if (ra < 1e4 || ra >= 1e13) return { ok: false, reason: "Düşey dış yüzey Churchill–Chu aralığı 10^4 ≤ Ra < 10^13 dışında." };
+    // Churchill and Chu 1975, IJHMT 18:1323–1329. Incropera Eq. 9.26 states this form for all Ra.
+    // Cengel also calls it applicable over the entire Rayleigh range. Some tables list Ra < 10^12.
+    if (!(ra > 0) || !(pr > 0)) return { ok: false, reason: "Vertical outer-film Rayleigh number could not be formed." };
     const nu = Math.pow(0.825 + 0.387 * Math.pow(ra, 1 / 6) / Math.pow(1 + Math.pow(0.492 / pr, 9 / 16), 8 / 27), 2);
-    return { ok: true, nu: nu, source: "Budiša vd. 2023 Tablo 1 Denklem 7" };
+    return { ok: true, nu: nu, source: "Churchill and Chu 1975; Incropera Eq. 9.26, stated for all Ra" };
   }
 
   function horizontalExternal(ra, hotUpperOrColdLower) {
-    // Budiša vd. 2023 Tablo 1 Denklem 8.1–8.3
+    // Incropera / Cengel Table 9-1, McAdams horizontal plate, L = A/P, film temperature.
+    // Upper surface of a hot plate or lower surface of a cold plate: 10^4–10^7 and 10^7–10^11.
+    // Lower surface of a hot plate or upper surface of a cold plate: 10^5–10^10 in Incropera Table 9.2.
     if (hotUpperOrColdLower) {
-      if (ra >= 1e4 && ra < 1e7) return { ok: true, nu: 0.54 * Math.pow(ra, 0.25), source: "Budiša vd. 2023 Denklem 8.1" };
-      if (ra >= 1e7 && ra < 1e11) return { ok: true, nu: 0.15 * Math.pow(ra, 1 / 3), source: "Budiša vd. 2023 Denklem 8.2" };
-      return { ok: false, reason: "Yatay dış yüzey Denklem 8.1–8.2 Ra aralığı dışında." };
+      if (ra >= 1e4 && ra < 1e7) return { ok: true, nu: 0.54 * Math.pow(ra, 0.25), source: "McAdams / Incropera, Nu = 0.54 Ra^1/4, 10^4 ≤ Ra < 10^7, L = A/P" };
+      if (ra >= 1e7 && ra <= 1e11) return { ok: true, nu: 0.15 * Math.pow(ra, 1 / 3), source: "McAdams / Incropera, Nu = 0.15 Ra^1/3, 10^7 ≤ Ra ≤ 10^11, L = A/P" };
+      return { ok: false, reason: "Horizontal-plate Rayleigh number " + ra.toExponential(3) + " is outside the sourced range 10^4 to 10^11 for a hot surface facing up or a cold surface facing down. No sourced correlation covering this Rayleigh number was applied." };
     }
-    if (ra >= 1e5 && ra < 1e11) return { ok: true, nu: 0.27 * Math.pow(ra, 0.25), source: "Budiša vd. 2023 Denklem 8.3" };
-    return { ok: false, reason: "Yatay dış yüzey Denklem 8.3 Ra aralığı dışında." };
+    if (ra >= 1e5 && ra <= 1e10) return { ok: true, nu: 0.27 * Math.pow(ra, 0.25), source: "McAdams / Incropera, Nu = 0.27 Ra^1/4, 10^5 ≤ Ra ≤ 10^10, L = A/P" };
+    return { ok: false, reason: "Horizontal-plate Rayleigh number " + ra.toExponential(3) + " is outside the sourced range 10^5 to 10^10 for a hot surface facing down or a cold surface facing up. No sourced correlation covering this Rayleigh number was applied." };
   }
 
   function cavityVertical(ra, pr, aspectHB) {
-    // Budiša 2023 Denklem 9.1–9.2; Pachis 2018 A.13–A.14. Karakteristik boy cidar aralığı.
     const group = ra * pr / (0.2 + pr);
     if (aspectHB >= 1 && aspectHB < 2) {
-      if (pr < 1e-3 || pr > 1e5 || group < 1e3) return { ok: false, reason: "Düşey boşluk Catton 9.1 / A.14 geçerlilik aralığı dışında." };
-      return { ok: true, nu: 0.18 * Math.pow(group, 0.29), source: "Budiša 2023 Denklem 9.1 / Pachis A.14" };
+      if (pr < 1e-3 || pr > 1e5 || group < 1e3) return { ok: false, reason: "Vertical cavity is outside the Catton range." };
+      return { ok: true, nu: 0.18 * Math.pow(group, 0.29), source: "Catton, Budisa 2023 Eq. 9.1 / Pachis A.14" };
     }
     if (aspectHB >= 2 && aspectHB <= 10) {
-      if (pr > 1e5 || ra < 1e3 || ra > 1e10) return { ok: false, reason: "Düşey boşluk Catton 9.2 / A.13 geçerlilik aralığı dışında." };
-      return { ok: true, nu: 0.22 * Math.pow(group, 0.28) * Math.pow(aspectHB, -0.25), source: "Budişa 2023 Denklem 9.2 / Pachis A.13" };
+      if (pr > 1e5 || ra < 1e3 || ra > 1e10) return { ok: false, reason: "Vertical cavity is outside the Catton range." };
+      return { ok: true, nu: 0.22 * Math.pow(group, 0.28) * Math.pow(aspectHB, -0.25), source: "Catton, Budisa 2023 Eq. 9.2 / Pachis A.13" };
     }
-    return { ok: false, reason: "Düşey boşluk H/B oranı Catton 1–10 aralığı dışında." };
+    return { ok: false, reason: "Vertical cavity aspect ratio H/B is outside the Catton range 1 to 10." };
   }
 
   function cavityHorizontalHeatedBelow(ra, pr) {
-    // Pachis 2018 A.22 Globe–Dropkin, 3e5 ≲ Ra ≲ 7e9
-    if (ra < 3e5 || ra > 7e9) return { ok: false, reason: "Alttan ısıtılan yatay boşluk Globe–Dropkin aralığı dışında." };
+    if (ra < 3e5 || ra > 7e9) return { ok: false, reason: "Horizontal cavity heated from below is outside the Globe–Dropkin range." };
     return { ok: true, nu: 0.069 * Math.pow(ra, 1 / 3) * Math.pow(pr, 0.074), source: "Pachis 2018 A.22 Globe–Dropkin" };
   }
 
   function hollands(ra) {
-    // Budiša 2023 Denklem 10; Pachis 2018 A.23. Ra < 10^8; köşeli parantez negatifse sıfır.
-    if (!(ra < 1e8)) return { ok: false, reason: "Hollands yatay boşluk bağıntısı Ra < 10^8 ister." };
+    if (!(ra < 1e8)) return { ok: false, reason: "Hollands horizontal-cavity correlation requires Ra < 10^8." };
     const a = Math.max(0, 1 - 1708 / Math.max(ra, 1e-9));
     const b = Math.max(0, Math.pow(ra, 1 / 3) / 18 - 1);
-    return { ok: true, nu: 1 + 1.44 * a + b, source: "Budişa 2023 Denklem 10 / Pachis A.23 Hollands" };
+    return { ok: true, nu: 1 + 1.44 * a + b, source: "Budisa 2023 Eq. 10 / Pachis A.23 Hollands" };
   }
 
   function radiationH(t1C, t2C, eps) {
@@ -139,29 +138,26 @@
   }
 
   function cargoVerticalFilm(propsBulk, propsFilm, propsWall, dT, L) {
-    if (!(Math.abs(dT) > 1e-9)) return { ok: true, h: 0, nu: 0, ra: 0, source: "eşit sıcaklık" };
+    if (!(Math.abs(dT) > 1e-9)) return { ok: true, h: 0, nu: 0, ra: 0, source: "equal temperature" };
     const raFilm = rayleigh(propsFilm, dT, L);
     const raBulk = rayleigh({
       beta: propsBulk.beta,
       nu: propsBulk.nu,
       pr: propsBulk.pr
     }, dT, L);
-    // Akagi 1966 s.S4 Denklem 7: 10^4 < GrPr < 10^9; viskozite dışındakiler film sıcaklığında.
-    // Kargo içi elemansız olduğu için L yüzey yüksekliğidir; stiffener aralığı kullanılmaz.
     if (raBulk > 1e4 && raBulk < 1e9 && propsBulk.nu > 0 && propsWall.nu > 0) {
       const nu = 0.662 * Math.pow(raBulk, 0.25) * Math.pow(propsBulk.nu / propsWall.nu, 0.21);
-      return { ok: true, h: nu * propsFilm.lambda / L, nu: nu, ra: raBulk, source: "Akagi 1966 Denklem 7" };
+      return { ok: true, h: nu * propsFilm.lambda / L, nu: nu, ra: raBulk, source: "Akagi 1966 Eq. 7" };
     }
-    // TNO 86 M basılı s.8 Denklem 1–2; film sıcaklığı; geçiş 10^8–10^9.
     if (raFilm > 0 && raFilm < 1e8) {
       const nu = 0.652 * Math.pow(raFilm, 0.25);
-      return { ok: true, h: nu * propsFilm.lambda / L, nu: nu, ra: raFilm, source: "TNO 86 M Denklem 1, laminer düşey" };
+      return { ok: true, h: nu * propsFilm.lambda / L, nu: nu, ra: raFilm, source: "TNO 86 M Eq. 1, laminar vertical" };
     }
     if (raFilm >= 1e8) {
       const nu = 0.129 * Math.pow(raFilm, 1 / 3);
-      return { ok: true, h: nu * propsFilm.lambda / L, nu: nu, ra: raFilm, source: "TNO 86 M Denklem 2, türbülanslı düşey" };
+      return { ok: true, h: nu * propsFilm.lambda / L, nu: nu, ra: raFilm, source: "TNO 86 M Eq. 2, turbulent vertical" };
     }
-    return { ok: false, reason: "Kargo tarafı Ra hesaplanamadı." };
+    return { ok: false, reason: "Cargo-side Rayleigh number could not be formed." };
   }
 
   function filmPropsCargo(id, tFilm, tBulk, tWall, overrides) {
@@ -172,17 +168,16 @@
     if (!bulk.ok) return bulk;
     if (!wall.ok) return wall;
     film.pr = film.mu * film.cp / film.lambda;
-    film.beta = film.beta;
     bulk.pr = bulk.mu * bulk.cp / bulk.lambda;
     wall.pr = wall.mu * wall.cp / wall.lambda;
     return { ok: true, film: film, bulk: bulk, wall: wall };
   }
 
   function outerH(kind, orientation, tWall, tAmb, L, salinity) {
-    if (Math.abs(tWall - tAmb) < 1e-9) return { ok: true, h: 0, source: "eşit sıcaklık" };
+    if (Math.abs(tWall - tAmb) < 1e-9) return { ok: true, h: 0, source: "equal temperature" };
     const tf = 0.5 * (tWall + tAmb);
     if (kind === "sea" && (tf <= 0 || tf >= 180 || salinity <= 0 || salinity >= 160)) {
-      return { ok: false, reason: "Deniz suyu özellikleri Sharqawy geçerlilik aralığı dışında." };
+      return { ok: false, reason: "Seawater properties are outside the Sharqawy range." };
     }
     const props = kind === "sea" ? seawaterProps(tf, salinity) : airProps(tf);
     const ra = rayleigh(props, tWall - tAmb, L);
@@ -205,6 +200,11 @@
     return { wet: wet, dry: dry, height: y1 - y0 };
   }
 
+  function plateLength(area, length, breadth) {
+    const perimeter = 2 * (length + breadth);
+    return perimeter > 0 ? area / perimeter : 1e-6;
+  }
+
   function areasFromModel(model, draft, fill) {
     const env = model.envelope;
     const L = env.L;
@@ -218,6 +218,8 @@
     const sideLiquid = splitVertical(dbH, sideLiquidTop, draft);
     const sideUllageH = Math.max(0, dbH + cargoH - sideLiquidTop);
     const endOuter = splitVertical(0, env.D, draft);
+    const deckArea = L * cargoB;
+    const bottomArea = L * cargoB;
     return {
       portLiquidWet: { area: L * sideLiquid.wet, length: Math.max(sideLiquid.wet, 1e-6), orientation: "vertical" },
       portLiquidDry: { area: L * sideLiquid.dry, length: Math.max(sideLiquid.dry, 1e-6), orientation: "vertical" },
@@ -225,8 +227,8 @@
       starboardLiquidDry: { area: L * sideLiquid.dry, length: Math.max(sideLiquid.dry, 1e-6), orientation: "vertical" },
       portUllage: { area: L * sideUllageH, length: Math.max(sideUllageH, 1e-6), orientation: "vertical" },
       starboardUllage: { area: L * sideUllageH, length: Math.max(sideUllageH, 1e-6), orientation: "vertical" },
-      bottom: { area: L * cargoB, length: Math.max(Math.min(L, cargoB), 1e-6), orientation: "hot-down", wet: draft > 0 },
-      deck: { area: L * cargoB, length: Math.max(Math.min(L, cargoB), 1e-6), orientation: "hot-up" },
+      bottom: { area: bottomArea, length: Math.max(plateLength(bottomArea, L, cargoB), 1e-6), orientation: "hot-down", wet: draft > 0 },
+      deck: { area: deckArea, length: Math.max(plateLength(deckArea, L, cargoB), 1e-6), orientation: "hot-up" },
       forward: { area: cargoB * cargoH, length: cargoH, orientation: "vertical" },
       aft: { area: cargoB * cargoH, length: cargoH, orientation: "vertical" },
       endOuterWet: { area: env.B * endOuter.wet, length: Math.max(endOuter.wet, 1e-6) },
@@ -262,7 +264,7 @@
       const outer = args.outerH(tOuter);
       if (!outer.ok) return outer;
       let hGap = 0;
-      let gapNote = "tek cidar";
+      let gapNote = "single wall";
       if (args.gap) {
         const gap = args.gap(tInner, tOuter);
         if (!gap.ok) return gap;
@@ -275,7 +277,7 @@
       const rOut = plateR(args.tOut, args.lambdaSteel);
       const rFilm = outer.h > 0 ? 1 / outer.h : 0;
       const rTot = rCargo + rIn + rGap + rOut + rFilm;
-      if (!(rTot > 0)) return { ok: false, reason: "Isıl direnç kurulamadı." };
+      if (!(rTot > 0)) return { ok: false, reason: "Thermal resistance could not be formed." };
       const q = (args.tHot - args.tCold) / rTot;
       const tInnerNew = args.tHot - q * rCargo;
       const tOuterNew = args.tCold + q * rFilm;
@@ -291,7 +293,8 @@
         cargoSource: cargo.source,
         outerSource: outer.source,
         gapNote: gapNote,
-        raCargo: cargo.ra
+        raCargo: cargo.ra,
+        raOuter: outer.ra
       };
       if (Math.abs(tInnerNew - tInner) < 0.02 && Math.abs(tOuterNew - tOuter) < 0.02) break;
       tInner = 0.5 * (tInner + tInnerNew);
@@ -303,6 +306,17 @@
   function plateThickness(model, id, fallback) {
     const plate = model.plates.find(function (p) { return p.id === id; });
     return plate && plate.thickness_m > 0 ? plate.thickness_m : fallback;
+  }
+
+  function solidLayerStop(phase, tWall, tCargo) {
+    if (!phase || phase.solidBelow == null) return null;
+    if (!(tCargo > phase.solidBelow)) {
+      return "Cargo temperature is not above the sourced " + phase.solidBelowName + ". A liquid calculation was not applied.";
+    }
+    if (tWall < phase.solidBelow) {
+      return "A solid layer is indicated because the inner wall is below the sourced " + phase.solidBelowName + ". Layer thickness is missing, so this surface was stopped. Solid conductivity was not used to invent a thickness.";
+    }
+    return null;
   }
 
   function calculate(input) {
@@ -317,16 +331,17 @@
     const salinity = num(input.salinity, 35);
     const lambdaSteel = num(input.lambdaSteel, 52);
     const emissivity = num(input.emissivity, NaN);
-    const bottomLayerM = num(input.bottomLayerMm, 0) / 1000;
+    const coilDistanceMm = num(input.coilDistanceMm, 200);
     const overrides = input.overrides || {};
     const warnings = [];
     const missing = [];
+    const phase = Cargoes.phaseOf(cargoId);
 
     if (!Number.isFinite(draft)) missing.push("draft");
-    if (!Number.isFinite(tAir)) missing.push("hava sıcaklığı");
-    if (!Number.isFinite(tSea)) missing.push("deniz suyu sıcaklığı");
-    if (!cargo) missing.push("kargo");
-    if (!Number.isFinite(tCargo)) missing.push("kargo sıcaklığı");
+    if (!Number.isFinite(tAir)) missing.push("air temperature");
+    if (!Number.isFinite(tSea)) missing.push("sea temperature");
+    if (!cargo) missing.push("cargo");
+    if (!Number.isFinite(tCargo)) missing.push("cargo temperature");
 
     const tempsEqual = Number.isFinite(tCargo) && Number.isFinite(tAir) && Number.isFinite(tSea)
       && Math.abs(tCargo - tAir) < 1e-9 && Math.abs(tCargo - tSea) < 1e-9;
@@ -337,14 +352,14 @@
 
     if (tempsEqual && areas) {
       const zeroSurfaces = [
-        { id: "port-wet", label: "İskele, deniz", area: areas.portLiquidWet.area, qKw: 0, status: "eşit sıcaklık", wet: true },
-        { id: "port-dry", label: "İskele, hava", area: areas.portLiquidDry.area, qKw: 0, status: "eşit sıcaklık", wet: false },
-        { id: "starboard-wet", label: "Sancak, deniz", area: areas.starboardLiquidWet.area, qKw: 0, status: "eşit sıcaklık", wet: true },
-        { id: "starboard-dry", label: "Sancak, hava", area: areas.starboardLiquidDry.area, qKw: 0, status: "eşit sıcaklık", wet: false },
-        { id: "bottom", label: "Dip", area: areas.bottom.area, qKw: 0, status: "eşit sıcaklık" },
-        { id: "deck", label: "Güverte", area: areas.deck.area, qKw: 0, status: "eşit sıcaklık" },
-        { id: "forward", label: "Baş perde / baş kompartman", area: areas.forward.area, qKw: 0, status: "eşit sıcaklık" },
-        { id: "aft", label: "Kıç perde / kıç kompartman", area: areas.aft.area, qKw: 0, status: "eşit sıcaklık" }
+        { id: "port-wet", label: "Port side, seawater", area: areas.portLiquidWet.area, qKw: 0, status: "equal temperature", wet: true },
+        { id: "port-dry", label: "Port side, air", area: areas.portLiquidDry.area, qKw: 0, status: "equal temperature", wet: false },
+        { id: "starboard-wet", label: "Starboard side, seawater", area: areas.starboardLiquidWet.area, qKw: 0, status: "equal temperature", wet: true },
+        { id: "starboard-dry", label: "Starboard side, air", area: areas.starboardLiquidDry.area, qKw: 0, status: "equal temperature", wet: false },
+        { id: "bottom", label: "Bottom", area: areas.bottom.area, qKw: 0, status: "equal temperature" },
+        { id: "deck", label: "Deck", area: areas.deck.area, qKw: 0, status: "equal temperature" },
+        { id: "forward", label: "Forward bulkhead / forward compartment", area: areas.forward.area, qKw: 0, status: "equal temperature" },
+        { id: "aft", label: "Aft bulkhead / aft compartment", area: areas.aft.area, qKw: 0, status: "equal temperature" }
       ];
       return {
         ok: true,
@@ -355,13 +370,14 @@
         totalKw: 0,
         partialKw: 0,
         areas: areas,
-        warnings: ["Kargo, hava ve deniz sıcaklıkları eşit; ısı kaybı sıfırdır."],
+        warnings: ["Cargo, air, and sea temperatures are equal; heat loss is zero."],
+        phaseFinding: phase ? phase.finding : "",
         missing: []
       };
     }
 
-    const propMissing = cargo ? Cargoes.missingFor(cargoId, overrides) : ["kargo"];
-    if (!(emissivity > 0 && emissivity < 1)) missing.push("boyalı çelik emisivitesi");
+    const propMissing = cargo ? Cargoes.missingFor(cargoId, overrides) : ["cargo"];
+    if (!(emissivity > 0 && emissivity < 1)) missing.push("painted-steel emissivity");
     const blocked = missing.concat(propMissing);
 
     function blockedResult(reason) {
@@ -376,12 +392,22 @@
         totalKw: null,
         partialKw: null,
         areas: areas,
-        warnings: warnings
+        warnings: warnings.concat(phase ? [phase.finding] : []),
+        phaseFinding: phase ? phase.finding : ""
       };
     }
 
     if (blocked.length) {
-      return blockedResult("Eksik girdi veya özellik: " + blocked.join(", ") + ".");
+      return blockedResult("Missing input or property: " + blocked.join(", ") + ".");
+    }
+
+    const bulkProps = Cargoes.propertiesAt(cargoId, tCargo, overrides);
+    if (!bulkProps.ok) {
+      const why = (bulkProps.missing && bulkProps.missing.join(", ")) || bulkProps.reason || "cargo properties";
+      return blockedResult("Cargo properties could not be evaluated: " + why + ".");
+    }
+    if (phase && phase.solidBelow != null && !(tCargo > phase.solidBelow) && (phase.kind === "solid fat" || phase.kind === "freezing")) {
+      return blockedResult("Cargo temperature is not above the sourced " + phase.solidBelowName + ". " + phase.finding);
     }
 
     const tInSide = plateThickness(model, "sideInnerHull", 0.01);
@@ -391,6 +417,7 @@
     const tDeck = plateThickness(model, "deckPlate", 0.01);
     const tBulk = plateThickness(model, "endBulkheads", 0.01);
     const tEnd = plateThickness(model, "sideShell", 0.012);
+    const stagnantM = coilDistanceMm > 0 ? 0.75 * coilDistanceMm / 1000 : 0;
 
     const surfaces = [];
     function addSurface(row) { surfaces.push(row); }
@@ -398,8 +425,22 @@
     function cargoVertical(tWall, length) {
       const tFilm = 0.5 * (tCargo + tWall);
       const packed = filmPropsCargo(cargoId, tFilm, tCargo, tWall, overrides);
-      if (!packed.ok) return packed;
+      if (!packed.ok) return { ok: false, reason: packed.reason || (packed.missing && packed.missing.join(", ")) || "Cargo properties could not be evaluated at the film temperature." };
       return cargoVerticalFilm(packed.bulk, packed.film, packed.wall, tCargo - tWall, length);
+    }
+
+    function cargoHorizontal(tWall, length) {
+      if (!(Math.abs(tCargo - tWall) > 1e-9)) return { ok: true, h: 0, source: "equal temperature", ra: 0 };
+      const tFilm = 0.5 * (tCargo + tWall);
+      const packed = filmPropsCargo(cargoId, tFilm, tCargo, tWall, overrides);
+      if (!packed.ok) return { ok: false, reason: packed.reason || (packed.missing && packed.missing.join(", ")) || "Cargo properties could not be evaluated at the film temperature." };
+      const ra = rayleigh(packed.film, tCargo - tWall, length);
+      // Deck underside is a cold surface facing down, so the cargo sees the lower surface of a cold plate.
+      const corr = horizontalExternal(ra, true);
+      if (!corr.ok) {
+        return { ok: false, reason: "Deck cargo-side horizontal liquid film: " + corr.reason + " McAdams horizontal-plate correlations were opened, but their stated Rayleigh range does not cover this deck condition. TNO 86 M also notes that tank horizontal walls impede free end flow." };
+      }
+      return { ok: true, h: corr.nu * packed.film.lambda / length, ra: ra, source: corr.source + ". TNO 86 M notes that tank horizontal walls impede free end flow, so this external-plate correlation is an approximation." };
     }
 
     function wingGap(tHotPlate, tColdPlate, area) {
@@ -408,7 +449,7 @@
       const aspect = env.cargoHeight / gap;
       const ra = rayleigh(air, tHotPlate - tColdPlate, gap);
       let conv;
-      if (!(Math.abs(tHotPlate - tColdPlate) > 1e-9)) conv = { ok: true, nu: 1, source: "eşit cidar" };
+      if (!(Math.abs(tHotPlate - tColdPlate) > 1e-9)) conv = { ok: true, nu: 1, source: "equal wall temperature" };
       else conv = cavityVertical(Math.max(ra, 1e-12), air.pr, aspect);
       if (!conv.ok) return conv;
       const hConv = conv.nu * air.lambda / gap;
@@ -417,7 +458,7 @@
       return {
         ok: true,
         h: hConv + hRad + hBridge,
-        note: conv.source + "; ışınım Pachis 3.3; köprü yalnız aralığı kapatan eleman. Kanat fin modeli ve şekil katsayısı birlikte eklenmedi."
+        note: conv.source + "; radiation Pachis Eq. 3.3; bridge only for members that close the gap. A wing fin model and a shape factor were not both added."
       };
     }
 
@@ -426,7 +467,7 @@
       const gap = env.dbHeight;
       let conv;
       if (!(Math.abs(tHotPlate - tColdPlate) > 1e-9) || tHotPlate >= tColdPlate) {
-        conv = { ok: true, nu: 1, source: "üstten ısıtılan yatay boşluk, kararlı katman iletimi Nu=1" };
+        conv = { ok: true, nu: 1, source: "horizontal cavity heated from above, stable layer, Nu = 1" };
       } else {
         const ra = rayleigh(air, tHotPlate - tColdPlate, gap);
         conv = hollands(ra);
@@ -436,12 +477,30 @@
       const hConv = conv.nu * air.lambda / gap;
       const hRad = radiationH(tHotPlate, tColdPlate, emissivity);
       const hBridge = spanningBridgeH(members, ["deepFloors", "girders"], area, gap, lambdaSteel);
-      return { ok: true, h: hConv + hRad + hBridge, note: conv.source + "; boş çift dipte ışınım açık; köprü aralığı kapatan derin döşek ve tülani." };
+      return { ok: true, h: hConv + hRad + hBridge, note: conv.source + "; empty double-bottom radiation is included; bridge is limited to deep floors and girders that close the gap." };
+    }
+
+    function finishSurface(row, phaseStop) {
+      if (phaseStop) {
+        row.qKw = null;
+        row.status = "stopped";
+        row.reason = phaseStop;
+        row.phase = phaseStop;
+        return false;
+      }
+      if (phase && phase.kind === "wax") {
+        row.phase = "Inner wall " + row.tInner.toFixed(2) + " °C is above the sourced pour point. Wax appearance temperature was not found. Pour point is not WAT, so absence of a wax layer is not claimed. A solid layer was not applied because its thickness was not sourced.";
+      } else if (phase && phase.solidBelow != null) {
+        row.phase = "No solid layer on this surface. Inner wall " + row.tInner.toFixed(2) + " °C is not below " + phase.solidBelowName + ".";
+      } else if (phase) {
+        row.phase = phase.finding;
+      }
+      return true;
     }
 
     function sidePatch(id, label, patch, wet) {
       if (!(patch.area > 1e-9)) {
-        addSurface({ id: id, label: label, area: 0, qKw: 0, status: "alan yok", wet: wet });
+        addSurface({ id: id, label: label, area: 0, qKw: 0, status: "no area", wet: wet });
         return true;
       }
       const solved = solveSeries({
@@ -457,66 +516,87 @@
         }
       });
       if (!solved || !solved.ok) {
-        addSurface({ id: id, label: label, area: patch.area, qKw: null, status: "durdu", reason: solved && solved.reason ? solved.reason : "çözülemedi", wet: wet });
+        addSurface({ id: id, label: label, area: patch.area, qKw: null, status: "stopped", reason: solved && solved.reason ? solved.reason : "could not be solved", wet: wet });
         return false;
       }
-      addSurface({
+      const row = {
         id: id, label: label, area: patch.area, qKw: solved.qFlux * patch.area / 1000, U: solved.U,
-        tInner: solved.tInner, tOuter: solved.tOuter, status: "hesaplandı", wet: wet,
+        tInner: solved.tInner, tOuter: solved.tOuter, status: "calculated", wet: wet,
         sources: [solved.cargoSource, solved.outerSource, solved.gapNote]
-      });
-      return true;
+      };
+      const ok = finishSurface(row, solidLayerStop(phase, solved.tInner, tCargo));
+      addSurface(row);
+      return ok;
     }
 
     let allOk = true;
-    allOk = sidePatch("port-wet", "İskele, deniz", areas.portLiquidWet, true) && allOk;
-    allOk = sidePatch("port-dry", "İskele, hava", areas.portLiquidDry, false) && allOk;
-    allOk = sidePatch("starboard-wet", "Sancak, deniz", areas.starboardLiquidWet, true) && allOk;
-    allOk = sidePatch("starboard-dry", "Sancak, hava", areas.starboardLiquidDry, false) && allOk;
+    allOk = sidePatch("port-wet", "Port side, seawater", areas.portLiquidWet, true) && allOk;
+    allOk = sidePatch("port-dry", "Port side, air", areas.portLiquidDry, false) && allOk;
+    allOk = sidePatch("starboard-wet", "Starboard side, seawater", areas.starboardLiquidWet, true) && allOk;
+    allOk = sidePatch("starboard-dry", "Starboard side, air", areas.starboardLiquidDry, false) && allOk;
 
     if (areas.portUllage.area > 1e-6) {
-      warnings.push("Doluluk %100’ün altında; ullage düşey alanı durduruldu çünkü ullage gazı özellikleri HeatlossTNO’da yok.");
-      addSurface({ id: "port-ullage", label: "İskele ullage", area: areas.portUllage.area, qKw: null, status: "durdu", reason: "Ullage gaz özellikleri yok." });
-      addSurface({ id: "starboard-ullage", label: "Sancak ullage", area: areas.starboardUllage.area, qKw: null, status: "durdu", reason: "Ullage gaz özellikleri yok." });
+      warnings.push("Fill is below 100%. The ullage vertical area was stopped because ullage-gas properties are not in HeatlossTNO.");
+      addSurface({ id: "port-ullage", label: "Port ullage", area: areas.portUllage.area, qKw: null, status: "stopped", reason: "Ullage-gas properties are missing." });
+      addSurface({ id: "starboard-ullage", label: "Starboard ullage", area: areas.starboardUllage.area, qKw: null, status: "stopped", reason: "Ullage-gas properties are missing." });
       allOk = false;
     }
 
-    if (!(bottomLayerM > 0)) {
-      addSurface({ id: "bottom", label: "Dip", area: areas.bottom.area, qKw: null, status: "durdu", reason: "Dip için durgun tabaka kalınlığı yok. TNO 86 M basılı s.9 δ’yi kangal–dip mesafesinin yaklaşık 3/4’ü alır; bu modelde kangal yok, kalınlık uydurulmadı." });
+    if (!(stagnantM > 0)) {
+      addSurface({ id: "bottom", label: "Bottom", area: areas.bottom.area, qKw: null, status: "stopped", reason: "Distance under the bottom heating coil is missing. TNO 86 M printed p. 9 takes the stagnant layer as about 3/4 of the coil-to-bottom distance." });
       allOk = false;
     } else {
-      const lambdaCargo = Cargoes.propertiesAt(cargoId, tCargo, overrides).lambda;
+      const lambdaCargo = bulkProps.lambda;
       const solved = solveSeries({
         tHot: tCargo,
         tCold: areas.bottom.wet ? tSea : tAir,
         tIn: tInBot,
         tOut: tOutBot,
         lambdaSteel: lambdaSteel,
-        cargoH: function () { return { ok: true, h: lambdaCargo / bottomLayerM, source: "TNO 86 M durgun tabaka iletimi, α≈λ/δ", ra: 0 }; },
+        cargoH: function () {
+          return { ok: true, h: lambdaCargo / stagnantM, source: "TNO 86 M printed p. 9, stagnant layer about 3/4 of coil-to-bottom distance, alpha ≈ lambda/delta", ra: 0 };
+        },
         gap: function (a, b) { return dbGap(a, b, areas.bottom.area); },
         outerH: function (tWall) {
           return outerH(areas.bottom.wet ? "sea" : "air", "hot-down", tWall, areas.bottom.wet ? tSea : tAir, areas.bottom.length, salinity);
         }
       });
       if (!solved || !solved.ok) {
-        addSurface({ id: "bottom", label: "Dip", area: areas.bottom.area, qKw: null, status: "durdu", reason: solved && solved.reason });
+        addSurface({ id: "bottom", label: "Bottom", area: areas.bottom.area, qKw: null, status: "stopped", reason: solved && solved.reason });
         allOk = false;
       } else {
-        addSurface({ id: "bottom", label: "Dip", area: areas.bottom.area, qKw: solved.qFlux * areas.bottom.area / 1000, U: solved.U, status: "hesaplandı", tInner: solved.tInner, tOuter: solved.tOuter });
+        const row = { id: "bottom", label: "Bottom", area: areas.bottom.area, qKw: solved.qFlux * areas.bottom.area / 1000, U: solved.U, status: "calculated", tInner: solved.tInner, tOuter: solved.tOuter, sources: [solved.cargoSource, solved.outerSource, solved.gapNote] };
+        allOk = finishSurface(row, solidLayerStop(phase, solved.tInner, tCargo)) && allOk;
+        addSurface(row);
       }
     }
 
     if (fill >= 0.999) {
-      addSurface({ id: "deck", label: "Güverte", area: areas.deck.area, qKw: null, status: "durdu", reason: "Dolu tankta güverteye değen kargo için yatay sıvı bağıntısı bu turda açılan kaynaklarda seçilmedi." });
-      allOk = false;
+      const solved = solveSeries({
+        tHot: tCargo,
+        tCold: tAir,
+        tIn: tDeck,
+        tOut: 0,
+        lambdaSteel: lambdaSteel,
+        cargoH: function (tWall) { return cargoHorizontal(tWall, areas.deck.length); },
+        outerH: function (tWall) { return outerH("air", "hot-up", tWall, tAir, areas.deck.length, salinity); }
+      });
+      if (!solved || !solved.ok) {
+        addSurface({ id: "deck", label: "Deck", area: areas.deck.area, qKw: null, status: "stopped", reason: solved && solved.reason });
+        allOk = false;
+      } else {
+        const row = { id: "deck", label: "Deck", area: areas.deck.area, qKw: solved.qFlux * areas.deck.area / 1000, U: solved.U, status: "calculated", tInner: solved.tInner, tOuter: solved.tOuter, sources: [solved.cargoSource, solved.outerSource] };
+        allOk = finishSurface(row, solidLayerStop(phase, solved.tInner, tCargo)) && allOk;
+        addSurface(row);
+      }
     } else {
-      addSurface({ id: "deck", label: "Güverte", area: areas.deck.area, qKw: null, status: "durdu", reason: "Ullage gaz özellikleri HeatlossTNO’da yok; Pachis’in ullage≈hava kabulü kargo gazı yerine kullanılmadı." });
+      addSurface({ id: "deck", label: "Deck", area: areas.deck.area, qKw: null, status: "stopped", reason: "Ullage-gas properties are not in HeatlossTNO. The Pachis assumption that ullage behaves as air was not used in place of cargo gas." });
       allOk = false;
     }
 
     function endSurface(id, label, lengthComp) {
       if (!(lengthComp > 0)) {
-        addSurface({ id: id, label: label, area: areas.forward.area, qKw: null, status: "durdu", reason: "Kompartman boyu yok." });
+        addSurface({ id: id, label: label, area: areas.forward.area, qKw: null, status: "stopped", reason: "Compartment length is missing." });
         allOk = false;
         return;
       }
@@ -569,29 +649,32 @@
         lastQ = qIn;
       }
       if (fail || lastQ == null) {
-        addSurface({ id: id, label: label, area: areaBulk, qKw: null, status: "durdu", reason: fail || "kompartman dengesi kurulamadı" });
+        addSurface({ id: id, label: label, area: areaBulk, qKw: null, status: "stopped", reason: fail || "compartment balance could not be closed" });
         allOk = false;
         return;
       }
-      addSurface({
-        id: id, label: label, area: areaBulk, qKw: lastQ / 1000, status: "hesaplandı", tCavity: tComp,
-        sources: ["Kargo tarafı düşey film", "kompartman Catton boşluğu ve ışınım", "dış uç draft ile ıslak/kuru"]
-      });
+      const row = {
+        id: id, label: label, area: areaBulk, qKw: lastQ / 1000, status: "calculated", tCavity: tComp, tInner: tBulkWall,
+        sources: ["Cargo-side vertical film", "compartment Catton cavity and radiation", "outer end split by draft into seawater and air"]
+      };
+      allOk = finishSurface(row, solidLayerStop(phase, tBulkWall, tCargo)) && allOk;
+      addSurface(row);
     }
 
-    endSurface("forward", "Baş perde / baş kompartman", env.fwdLength);
-    endSurface("aft", "Kıç perde / kıç kompartman", env.aftLength);
+    endSurface("forward", "Forward bulkhead / forward compartment", env.fwdLength);
+    endSurface("aft", "Aft bulkhead / aft compartment", env.aftLength);
 
     const known = surfaces.filter(function (s) { return Number.isFinite(s.qKw); });
     const sum = known.reduce(function (acc, s) { return acc + s.qKw; }, 0);
-    const packed = Cargoes.propertiesAt(cargoId, tCargo, overrides);
-    if (packed.ok && packed.notes) warnings.push.apply(warnings, packed.notes);
-    warnings.push("Gemi hızı ve rüzgâr girilmedi; dış film doğal taşınımdır.");
-    warnings.push("Kanat tankı ve çift dip boş kabul edildi.");
-    warnings.push("Faz ve akma noktası HeatlossTNO listesinde yok; katı tabaka direnci uygulanmadı.");
-    warnings.push("Çelik λ geçici 52 W/mK (Pachis 2018 s.38) ve düzenlenebilir.");
-    warnings.push("Kargo içi elemansızdır; kargo tarafı fin etkisi uygulanmadı. Kanat ve çift dipteki adi eleman fin etkisi ayrıca çarpan olarak eklenmedi.");
-    if (!allOk) warnings.push("Bazı yüzeyler durduğu için tank toplamı doğrulanmış sonuç olarak verilmedi.");
+    if (bulkProps.notes) warnings.push.apply(warnings, bulkProps.notes);
+    if (phase) warnings.push(phase.finding);
+    warnings.push("Ship speed and wind were not entered; the outer film is natural convection.");
+    warnings.push("Wing tanks and the double bottom are empty.");
+    warnings.push("Coil-to-bottom distance " + coilDistanceMm + " mm. Stagnant layer " + (stagnantM * 1000).toFixed(1) + " mm, taken as 3/4 of that distance (TNO 86 M printed p. 9).");
+    warnings.push("Steel conductivity is the provisional editable default 52 W/mK (Pachis 2018 p. 38).");
+    warnings.push("The cargo tank interior has no members, so no cargo-side fin effect was applied. Ordinary members in the wing tanks and double bottom were not given a separate fin multiplier. A shape factor and a fin model were not both added for the same contribution.");
+    warnings.push("Painted-steel emissivity default 0.90 is from the BS 5422:2009 table reproduced by Rockwool: steel, black painted, 0.90. The same table gives paint, other colours 0.90, paint white 0.85, and paint black 0.95.");
+    if (!allOk) warnings.push("Some surfaces stopped, so a verified tank total is not given.");
 
     return {
       ok: allOk,
@@ -607,8 +690,9 @@
       partialKw: sum,
       areas: areas,
       warnings: warnings,
+      phaseFinding: phase ? phase.finding : "",
       missing: [],
-      reason: allOk ? "" : "Eksik yöntem parçası veya duran yüzey var."
+      reason: allOk ? "" : "A method step is missing or a surface stopped."
     };
   }
 

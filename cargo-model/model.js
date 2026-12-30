@@ -2,30 +2,30 @@
   "use strict";
 
   const MEMBER_DEFS = [
-    { id: "bottomShell", group: "bottom", region: "bottom", label: "Dip kaplaması", kind: "plate" },
-    { id: "innerBottom", group: "bottom", region: "bottom", label: "İç dip kaplaması", kind: "plate" },
-    { id: "sideShell", group: "side", region: "side", label: "Borda kaplaması", kind: "plate" },
-    { id: "sideInnerHull", group: "side", region: "side", label: "Borda iç cidarı", kind: "plate" },
-    { id: "deckPlate", group: "deck", region: "deck", label: "Güverte kaplaması", kind: "plate" },
-    { id: "endBulkheads", group: "side", region: "cargo", label: "Kargo bölgesi uç perdeleri", kind: "plate" },
-    { id: "fwdBulkheadTrans", group: "fwdBulkhead", region: "fwdComp", label: "Baş perde enine elemanları", kind: "transverse", role: "ordinary", heightMode: "scantling", bulkhead: "forward" },
-    { id: "fwdBulkheadLongs", group: "fwdBulkhead", region: "fwdComp", label: "Baş perde boyuna elemanları", kind: "longitudinal", role: "ordinary", heightMode: "scantling", bulkhead: "forward" },
-    { id: "aftBulkheadTrans", group: "aftBulkhead", region: "aftComp", label: "Kıç perde enine elemanları", kind: "transverse", role: "ordinary", heightMode: "scantling", bulkhead: "aft" },
-    { id: "aftBulkheadLongs", group: "aftBulkhead", region: "aftComp", label: "Kıç perde boyuna elemanları", kind: "longitudinal", role: "ordinary", heightMode: "scantling", bulkhead: "aft" },
-    { id: "floors", group: "bottom", region: "bottom", label: "Enine posta", kind: "transverse", role: "ordinary", pair: "deepFloors", heightMode: "scantling" },
-    { id: "deepFloors", group: "bottom", region: "bottom", label: "Derin döşekler", kind: "transverse", role: "deep", pair: "floors", ordinaryId: "floors", heightMode: "db" },
-    { id: "girders", group: "bottom", region: "bottom", label: "Boyuna kirişler / tulani", kind: "longitudinal", role: "deep", pair: "bottomLongs", ordinaryId: "bottomLongs", heightMode: "db" },
-    { id: "bottomLongs", group: "bottom", region: "bottom", label: "Dip boyuna postaları", kind: "longitudinal", role: "ordinary", pair: "girders", heightMode: "scantling" },
-    { id: "innerBottomLongs", group: "bottom", region: "bottom", label: "İç dip boyuna postaları", kind: "longitudinal", role: "ordinary", pair: "girders", heightMode: "scantling" },
-    { id: "sideLongs", group: "side", region: "side", label: "Borda boyuna postaları", kind: "longitudinal", role: "ordinary", pair: "wingStringers", heightMode: "scantling" },
-    { id: "innerHullLongs", group: "side", region: "side", label: "İç cidar boyuna postaları", kind: "longitudinal", role: "ordinary", pair: "wingStringers", heightMode: "scantling" },
-    { id: "sideFrames", group: "side", region: "side", label: "Borda enine postaları", kind: "transverse", role: "ordinary", pair: "webFrames", heightMode: "scantling" },
-    { id: "webFrames", group: "side", region: "side", label: "Derin postalar", kind: "transverse", role: "deep", pair: "sideFrames", ordinaryId: "sideFrames", heightMode: "scantling" },
-    { id: "wingStringers", group: "side", region: "side", label: "Ara güverte / stringer", kind: "longitudinal", role: "deep", pair: "sideLongs", ordinaryId: "sideLongs", heightMode: "wing" },
-    { id: "deckLongs", group: "deck", region: "deck", label: "Güverte boyuna postaları", kind: "longitudinal", role: "ordinary", pair: "deckGirders", heightMode: "scantling" },
-    { id: "deckFrames", group: "deck", region: "deck", label: "Güverte enine postaları", kind: "transverse", role: "ordinary", pair: "deepBeams", heightMode: "scantling" },
-    { id: "deepBeams", group: "deck", region: "deck", label: "Derin güverte kemereleri", kind: "transverse", role: "deep", pair: "deckFrames", ordinaryId: "deckFrames", heightMode: "scantling" },
-    { id: "deckGirders", group: "deck", region: "deck", label: "Boyuna güverte kirişleri", kind: "longitudinal", role: "deep", pair: "deckLongs", ordinaryId: "deckLongs", heightMode: "scantling" }
+    { id: "bottomShell", group: "bottom", region: "bottom", label: "Bottom shell", kind: "plate" },
+    { id: "innerBottom", group: "bottom", region: "bottom", label: "Inner bottom", kind: "plate" },
+    { id: "sideShell", group: "side", region: "side", label: "Side shell", kind: "plate" },
+    { id: "sideInnerHull", group: "side", region: "side", label: "Side inner hull", kind: "plate" },
+    { id: "deckPlate", group: "deck", region: "deck", label: "Deck plate", kind: "plate" },
+    { id: "endBulkheads", group: "side", region: "cargo", label: "Cargo-region end bulkheads", kind: "plate" },
+    { id: "fwdBulkheadTrans", group: "fwdBulkhead", region: "fwdComp", label: "Forward bulkhead transverse members", kind: "transverse", role: "ordinary", heightMode: "scantling", bulkhead: "forward" },
+    { id: "fwdBulkheadLongs", group: "fwdBulkhead", region: "fwdComp", label: "Forward bulkhead longitudinal members", kind: "longitudinal", role: "ordinary", heightMode: "scantling", bulkhead: "forward" },
+    { id: "aftBulkheadTrans", group: "aftBulkhead", region: "aftComp", label: "Aft bulkhead transverse members", kind: "transverse", role: "ordinary", heightMode: "scantling", bulkhead: "aft" },
+    { id: "aftBulkheadLongs", group: "aftBulkhead", region: "aftComp", label: "Aft bulkhead longitudinal members", kind: "longitudinal", role: "ordinary", heightMode: "scantling", bulkhead: "aft" },
+    { id: "floors", group: "bottom", region: "bottom", label: "Transverse frame", kind: "transverse", role: "ordinary", pair: "deepFloors", heightMode: "scantling" },
+    { id: "deepFloors", group: "bottom", region: "bottom", label: "Deep floors", kind: "transverse", role: "deep", pair: "floors", ordinaryId: "floors", heightMode: "db" },
+    { id: "girders", group: "bottom", region: "bottom", label: "Longitudinal girders", kind: "longitudinal", role: "deep", pair: "bottomLongs", ordinaryId: "bottomLongs", heightMode: "db" },
+    { id: "bottomLongs", group: "bottom", region: "bottom", label: "Bottom longitudinals", kind: "longitudinal", role: "ordinary", pair: "girders", heightMode: "scantling" },
+    { id: "innerBottomLongs", group: "bottom", region: "bottom", label: "Inner-bottom longitudinals", kind: "longitudinal", role: "ordinary", pair: "girders", heightMode: "scantling" },
+    { id: "sideLongs", group: "side", region: "side", label: "Side longitudinals", kind: "longitudinal", role: "ordinary", pair: "wingStringers", heightMode: "scantling" },
+    { id: "innerHullLongs", group: "side", region: "side", label: "Inner-hull longitudinals", kind: "longitudinal", role: "ordinary", pair: "wingStringers", heightMode: "scantling" },
+    { id: "sideFrames", group: "side", region: "side", label: "Side transverse frames", kind: "transverse", role: "ordinary", pair: "webFrames", heightMode: "scantling" },
+    { id: "webFrames", group: "side", region: "side", label: "Web frames", kind: "transverse", role: "deep", pair: "sideFrames", ordinaryId: "sideFrames", heightMode: "scantling" },
+    { id: "wingStringers", group: "side", region: "side", label: "Wing stringer", kind: "longitudinal", role: "deep", pair: "sideLongs", ordinaryId: "sideLongs", heightMode: "wing" },
+    { id: "deckLongs", group: "deck", region: "deck", label: "Deck longitudinals", kind: "longitudinal", role: "ordinary", pair: "deckGirders", heightMode: "scantling" },
+    { id: "deckFrames", group: "deck", region: "deck", label: "Deck transverse frames", kind: "transverse", role: "ordinary", pair: "deepBeams", heightMode: "scantling" },
+    { id: "deepBeams", group: "deck", region: "deck", label: "Deep deck beams", kind: "transverse", role: "deep", pair: "deckFrames", ordinaryId: "deckFrames", heightMode: "scantling" },
+    { id: "deckGirders", group: "deck", region: "deck", label: "Deck girders", kind: "longitudinal", role: "deep", pair: "deckLongs", ordinaryId: "deckLongs", heightMode: "scantling" }
   ];
 
   const DEFAULTS = {
@@ -321,8 +321,8 @@
       deckMembers: deckAbove ? "above" : "below"
     };
 
-    if (num(params.dbHeight, DEFAULTS.dbHeight) >= D) warnings.push("Çift dip yüksekliği derinliği aşamaz; sınırlandı.");
-    if (2 * num(params.wingWidth, DEFAULTS.wingWidth) >= B) warnings.push("Kanat tankı genişliği tekneye sığmıyor; sınırlandı.");
+    if (num(params.dbHeight, DEFAULTS.dbHeight) >= D) warnings.push("Double-bottom height cannot exceed depth; the value was limited.");
+    if (2 * num(params.wingWidth, DEFAULTS.wingWidth) >= B) warnings.push("Wing-tank width does not fit in the hull; the value was limited.");
 
     const solids = [];
     const plates = [];
@@ -921,13 +921,13 @@
         area_m2: area
       });
     }
-    compartmentPlate("aftCompartment", "Kıç kompartman kaplaması", aftLen);
-    compartmentPlate("fwdCompartment", "Baş kompartman kaplaması", fwdLen);
+    compartmentPlate("aftCompartment", "Aft compartment plating", aftLen);
+    compartmentPlate("fwdCompartment", "Forward compartment plating", fwdLen);
 
     MEMBER_DEFS.forEach(function (def) {
       if (def.kind === "plate") return;
       const record = records[def.id];
-      if (record.present && record.placedCount <= 0) warnings.push(def.label + ": bu yüzeye yerleşen eleman kalmadı.");
+      if (record.present && record.placedCount <= 0) warnings.push(def.label + ": no member remains on this surface.");
     });
 
     membersOut.sort(function (a, b) {
@@ -1010,7 +1010,7 @@
         compartments: {
           aft: {
             id: "aftCompartment",
-            label: "Kıç kompartman",
+            label: "Aft compartment",
             length_m: aftLen,
             breadth_m: B,
             height_m: D,
@@ -1020,7 +1020,7 @@
           },
           forward: {
             id: "fwdCompartment",
-            label: "Baş kompartman",
+            label: "Forward compartment",
             length_m: fwdLen,
             breadth_m: B,
             height_m: D,
