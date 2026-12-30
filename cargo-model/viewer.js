@@ -12,7 +12,8 @@
     deepLongitudinal: 0x7a4aa8,
     cargo: 0xd7a441,
     wing: 0x3d7ea6,
-    db: 0x2f6f8f
+    db: 0x2f6f8f,
+    grid: 0x1c3f66
   };
 
   function memberColor(solid) {
@@ -47,7 +48,7 @@
     this.scene.add(fill);
     this.grid = new THREE.GridHelper(80, 40, 0x9bb0c4, 0xc5d4e2);
     this.scene.add(this.grid);
-    this.visibility = { outer: true, inner: true, structure: true, volumes: false, region: "all" };
+    this.visibility = { outer: true, inner: true, structure: true, grid: true, volumes: false, region: "all" };
     this._cargoHalf = 6.5;
     this._framed = false;
     this._bind();
@@ -215,9 +216,26 @@
       self.group.add(mesh);
     }
     addVolume(env.L * 0.98, env.cargoHeight * 0.96, env.cargoBreadth * 0.96, env.L / 2, env.dbHeight + env.cargoHeight / 2, 0, COLORS.cargo, "cargo", "hold");
-    addVolume(env.L * 0.98, env.D * 0.96, env.wingWidth * 0.9, env.L / 2, env.D / 2, env.cargoBreadth / 2 + env.wingWidth / 2, COLORS.wing, "wingStarboard", "hold");
-    addVolume(env.L * 0.98, env.D * 0.96, env.wingWidth * 0.9, env.L / 2, env.D / 2, -(env.cargoBreadth / 2 + env.wingWidth / 2), COLORS.wing, "wingPort", "hold");
-    addVolume(env.L * 0.98, env.dbHeight * 0.9, env.cargoBreadth * 0.96, env.L / 2, env.dbHeight / 2, 0, COLORS.db, "bottom", "db");
+    addVolume(env.L * 0.98, env.cargoHeight * 0.96, env.wingWidth * 0.9, env.L / 2, env.dbHeight + env.cargoHeight / 2, env.cargoBreadth / 2 + env.wingWidth / 2, COLORS.wing, "wingStarboard", "hold");
+    addVolume(env.L * 0.98, env.cargoHeight * 0.96, env.wingWidth * 0.9, env.L / 2, env.dbHeight + env.cargoHeight / 2, -(env.cargoBreadth / 2 + env.wingWidth / 2), COLORS.wing, "wingPort", "hold");
+    addVolume(env.L * 0.98, env.dbHeight * 0.9, env.B * 0.96, env.L / 2, env.dbHeight / 2, 0, COLORS.db, "bottom", "db");
+
+    if (model.grid && model.grid.lines && model.grid.lines.length) {
+      const positions = [];
+      model.grid.lines.forEach(function (line) {
+        positions.push(line.x1, line.y1, line.z1, line.x2, line.y2, line.z2);
+      });
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      const gridMesh = new THREE.LineSegments(
+        geometry,
+        new THREE.LineBasicMaterial({ color: COLORS.grid, transparent: true, opacity: 0.85 })
+      );
+      gridMesh.userData.role = "grid";
+      gridMesh.userData.region = "cargo";
+      gridMesh.userData.band = "hold";
+      self.group.add(gridMesh);
+    }
 
     this.applyVisibility();
     this._updateCamera();
@@ -225,12 +243,15 @@
 
   CargoViewer.prototype._regionVisible = function (mesh, filter) {
     if (!filter || filter === "all") return true;
+    const role = mesh.userData.role;
     const region = mesh.userData.region;
     const band = mesh.userData.band;
     const group = mesh.userData.group;
+    if (role === "grid") return filter === "all" || filter === "cargo" || filter === "deck" || filter === "bottom";
     if (filter === "bottom") return band === "db" || region === "bottom";
     if (filter === "deck") return band === "deck" || region === "deck";
     if (filter === "cargo") {
+      if (role === "grid") return true;
       if (region === "cargo" || group === "sideInnerHull") return true;
       if (band === "deck") return Math.abs(mesh.position.z) <= this._cargoHalf + 0.05;
       return false;
@@ -249,6 +270,7 @@
       if (role === "outer") shown = shown && vis.outer;
       else if (role === "inner") shown = shown && vis.inner;
       else if (role === "structure" || role === "deep") shown = shown && vis.structure;
+      else if (role === "grid") shown = shown && vis.grid;
       else if (role === "volume") shown = shown && vis.volumes;
       mesh.visible = shown;
     });

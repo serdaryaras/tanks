@@ -22,6 +22,11 @@
           <div class="grid-2" id="mainFields"></div>
         </section>
         <section>
+          <h2>Posta aralıkları</h2>
+          <p class="hint">Önce kargo bölgesi boyu, genişliği, yüksekliği, çift dip yüksekliği ve kanat tankı genişliği girilir. Izgara yalnızca boyuna posta arası ve enine posta arası ile kurulur.</p>
+          <div class="grid-2" id="spacingFields"></div>
+        </section>
+        <section>
           <h2>Görünüm</h2>
           <label>Bölge süzgeci
             <select id="viewFilter">
@@ -42,15 +47,16 @@
           <label class="check"><input id="visOuter" type="checkbox" checked /> Dış kaplama</label>
           <label class="check"><input id="visInner" type="checkbox" checked /> İç cidar ve iç dip</label>
           <label class="check"><input id="visStructure" type="checkbox" checked /> İç yapı</label>
+          <label class="check"><input id="visGrid" type="checkbox" checked /> Kargo tankı ızgarası</label>
           <label class="check"><input id="visVolumes" type="checkbox" /> Tank hacimleri</label>
-          <p class="hint">Döndürmek için sürükleyin, yakınlaştırmak için tekerlek veya iki parmak kullanın. 3B görünüm üzerinde kaydırma sayfayı kaydırmaz. İç yapıyı görmek için dış kaplamayı gizleyin. Bölge süzgeci seçilen bölmenin kaplama, yapı ve ilgili veri girişlerini bırakır; dış kaplama gizleme bu süzgeçle birlikte çalışır. Güverte boyuna postaları, enine postaları, derin kemereler ve güverte kirişleri kaplamanın altında veya üstünde durabilir.</p>
+          <p class="hint">Döndürmek için sürükleyin, yakınlaştırmak için tekerlek veya iki parmak kullanın. 3B görünüm üzerinde kaydırma sayfayı kaydırmaz. İç yapıyı görmek için dış kaplamayı gizleyin. Bölge süzgeci seçilen bölmenin kaplama, yapı ve ilgili veri girişlerini bırakır; dış kaplama gizleme bu süzgeçle birlikte çalışır. Güverte boyuna postaları, enine postaları, derin kemereler ve güverte kirişleri kaplamanın altında veya üstünde durabilir. Kargo tankının altı yüzeyi posta ızgarasıyla çerçeveli görünür.</p>
           <button type="button" id="btnHideOuter" class="btn">Dış kaplamayı gizle</button>
           <button type="button" id="btnReset" class="btn">Varsayılanlara dön</button>
           <button type="button" id="btnExport" class="btn secondary">Model verisini indir</button>
         </section>
         <section>
           <h2>Elemanlar</h2>
-          <p class="hint">Her eleman kapatılabilir. Adi eleman aralığı milimetredir. Derin eleman, her N adi elemanda bir yerleşir; adet salt okunurdur. Dip enine postası ve borda enine postaları varsayılan olarak kapalıdır; aralıkları yine derin eleman istasyonlarını belirler. Adi postalar açıksa yalnızca gövde yüksekliği kadar çizilir. Sancak kanat tankı iskele ile aynıdır ve kilitlidir. Tank açıklığı veya tank yüksekliği olan ölçüler geometriden türetilir ve düzenlenemez. Derin eleman istasyonunda aynı ailedeki adi eleman yoktur.</p>
+          <p class="hint">Her eleman yanındaki kutuyla açılıp kapanır. Kalınlık ve tarama ölçüsü olan gövde yüksekliği milimetre olarak girilir. Döşek ve tülani yüksekliği çift dip yüksekliğini, diğer topolojik açıklıklar bölme genişliği veya yüksekliğini izler ve salt okunurdur. Derin eleman, her N adi istasyonda bir yerleşir. Dip enine postası ve borda enine postaları varsayılan olarak kapalıdır. Sancak kanat tankı iskele ile aynıdır ve kilitlidir. Derin eleman istasyonunda aynı ailedeki adi eleman yoktur.</p>
           <ul class="legend">
             <li><span class="swatch transverse"></span> Enine eleman</li>
             <li><span class="swatch longitudinal"></span> Boyuna eleman</li>

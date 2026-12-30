@@ -3,22 +3,20 @@
 
   const ASSUMPTIONS = [
     "Bütün ölçüler geçicidir ve arayüzden değiştirilebilir.",
-    "Ana boyutlar L, B, D ve tank ölçüleri metre; yapı elemanı aralığı, kalınlığı, gövde yüksekliği ve türetilmiş açıklıklar milimetredir.",
+    "Ana boyutlar L, B, D, çift dip yüksekliği ve kanat tankı genişliği metre; yapı elemanı kalınlığı, gövde yüksekliği ve türetilmiş açıklıklar milimetredir.",
     "Kargo bölgesi prizmatiktir: güverte şiyeri ve baş formu yok sayılır.",
     "Yarı gemi kesiti merkez hattına göre aynalanır.",
-    "Çift dip yüksekliği 1,100 m ve her iki yanda kanat tankı genişliği 0,800 m kullanıcı tarafından verilen geçici değerlerdir.",
-    "Çizimdeki çift dip yüksekliği 1150 mm okunuyor; modelde istenen 1100 mm kullanıldı.",
-    "Adi posta aralığı çizimlerden 680 mm olarak alındı.",
-    "Derin elemanlar uzunluk aralığı ile değil, her N adi elemanda bir yerleştirilir. Varsayılan: derin posta, derin döşek ve derin kemere her 4 adi elemanda bir.",
+    "Çift dip, kanat tanklarının altına da uzanır. Kanat tankları iç dipten güverteye kadardır.",
+    "Kargo tankı altı yüzeyle kapanır: tank üstü, güverte, iskele iç cidar, sancak iç cidar, kıç uç ve baş uç. Bu yüzeylerde enine ve boyuna posta aralıklarından bir ızgara oluşur.",
+    "Yapı elemanları bu ızgara üzerinde oturur. Kullanıcı yalnızca boyuna posta arası ve enine posta arası girer; her eleman için ayrı aralık istenmez.",
+    "Derin elemanlar uzunluk aralığı ile değil, her N adi istasyonda bir yerleştirilir. Varsayılan: derin posta, derin döşek ve derin kemere her 4 adi istasyonda bir.",
     "Derin elemanın bulunduğu istasyonda aynı ailedeki adi eleman yerleştirilmez.",
-    "Eleman adedi girilmez. Adi aralık istasyonları belirler; hesaplanan adet salt okunurdur.",
-    "Dipteki enine posta ve borda enine postaları çoğu gemide yoktur; varsayılan olarak kapalıdır. Aralıkları yine de derin döşek ve derin posta istasyonlarını belirler.",
+    "Eleman adedi girilmez. Izgara istasyonları adedi belirler; hesaplanan adet salt okunurdur.",
+    "Dipteki enine posta ve borda enine postaları çoğu gemide yoktur; varsayılan olarak kapalıdır. Derin döşek ve derin posta yine ızgara istasyonlarını kullanır.",
     "Adi enine postalar varsa yalnızca gövde yüksekliği kadar uzanır. Derin döşekler çift dip yüksekliğini, derin postalar kanat tankı genişliğini tarar.",
+    "Döşek yüksekliği ve tülani yüksekliği çift dip yüksekliğini izler; ayrıca yazılmaz. Ara güverte / stringer kanat tankı genişliğini tarar.",
+    "Güverte yapısının açıklığı bölme genişliğini, iç cidar yüksekliği kargo yüksekliğini izler. Adi eleman gövde yüksekliği bir tarama ölçüsü olduğunda milimetre olarak girilir.",
     "Boyuna postalar L120x12 olarak okundu: yükseklik 120 mm, kalınlık 12 mm.",
-    "Döşek yüksekliği ve boyuna kiriş yüksekliği çift dip yüksekliğini izler; ayrıca yazılmaz.",
-    "Derin postalar ve ara güverte / stringer kanat tankının güncel genişliğini tarar.",
-    "İç cidar yüksekliği gemi derinliğini izler. Güverte kemereleri ilgili bölme genişliğini tarar.",
-    "Kanat tankı altındaki, dip tankı dışındaki sintine dönüşü modele, hacimlere, levha alanlarına ve ısı kaybı hazır verisine alınmaz. Dip tankı ile kanat tankları iç cidarda birleşir.",
     "İskele ve sancak kanat tankları aynıdır. İskele yapı girişleri sancağa uygulanır; sancak girişleri kilitlidir.",
     "Levha kalınlıkları, iç cidar ve güverte eleman yükseklikleri net okunamadığı için geçici değerlerdir.",
     "Sintine yarıçapı, braketler, menholler ve stifner alınları modellenmez.",
@@ -27,11 +25,16 @@
   ];
 
   const MAIN_FIELDS = [
-    { id: "L", label: "Boy L (m)", step: "0.01" },
-    { id: "B", label: "Genişlik B (m)", step: "0.01" },
-    { id: "D", label: "Derinlik D (m)", step: "0.01" },
-    { id: "dbHeight", label: "Çift dip yüksekliği (m)", step: "0.001" },
+    { id: "L", label: "Kargo bölgesi boyu L (m)", step: "0.01" },
+    { id: "B", label: "Kargo bölgesi genişliği B (m)", step: "0.01" },
+    { id: "D", label: "Kargo bölgesi yüksekliği D (m)", step: "0.01" },
+    { id: "dbHeight", label: "Çift dip tankı yüksekliği (m)", step: "0.001" },
     { id: "wingWidth", label: "Kanat tankı genişliği (m)", step: "0.001" }
+  ];
+
+  const SPACING_FIELDS = [
+    { id: "longSpacing", label: "Boyuna posta arası (mm)", step: "1" },
+    { id: "transSpacing", label: "Enine posta arası (mm)", step: "1" }
   ];
 
   const GROUPS = [
@@ -90,10 +93,10 @@
     return (FILTER_GROUPS[filter] || []).indexOf(def.group) >= 0;
   }
 
-  function renderMain() {
-    const host = document.getElementById("mainFields");
+  function renderFieldList(hostId, fields) {
+    const host = document.getElementById(hostId);
     host.innerHTML = "";
-    MAIN_FIELDS.forEach(function (field) {
+    fields.forEach(function (field) {
       const label = document.createElement("label");
       label.textContent = field.label;
       const input = document.createElement("input");
@@ -109,6 +112,11 @@
       label.appendChild(input);
       host.appendChild(label);
     });
+  }
+
+  function renderMain() {
+    renderFieldList("mainFields", MAIN_FIELDS);
+    renderFieldList("spacingFields", SPACING_FIELDS);
   }
 
   function addNumberField(grid, def, field, labelText, step, locked) {
@@ -187,18 +195,16 @@
       addReadonly(grid, def.id, "span", def.id === "sideInnerHull" || def.id === "sideShell" ? "Yükseklik (mm)" : "Açıklık (mm)", locked);
       addReadonly(grid, def.id, "length", "Boy (mm)", locked);
     } else if (def.role === "deep") {
-      addNumberField(grid, def, "every", "Her N adi eleman", "1", locked);
+      addNumberField(grid, def, "every", "Her N adi istasyon", "1", locked);
       addNumberField(grid, def, "thickness", "Kalınlık (mm)", "0.1", locked);
-      if (m.height != null) addNumberField(grid, def, "height", "Gövde yüksekliği (mm)", "1", locked);
+      if (def.heightMode === "scantling") addNumberField(grid, def, "height", "Gövde yüksekliği (mm)", "1", locked);
       addReadonly(grid, def.id, "spacing", "Hesaplanan aralık (mm)", locked);
       addReadonly(grid, def.id, "span", def.id === "wingStringers" ? "Genişlik (mm)" : "Açıklık (mm)", locked);
-      if (def.id === "deepFloors" || def.id === "girders" || def.id === "wingStringers") {
-        addReadonly(grid, def.id, "height", def.id === "wingStringers" ? "Kanat genişliği (mm)" : "Yükseklik (mm)", locked);
-      }
+      if (def.heightMode === "db") addReadonly(grid, def.id, "height", "Yükseklik (mm)", locked);
+      if (def.heightMode === "wing") addReadonly(grid, def.id, "height", "Kanat genişliği (mm)", locked);
     } else {
-      addNumberField(grid, def, "spacing", "Aralık (mm)", "1", locked);
       addNumberField(grid, def, "thickness", "Kalınlık (mm)", "0.1", locked);
-      if (m.height != null) addNumberField(grid, def, "height", "Gövde yüksekliği (mm)", "1", locked);
+      if (def.heightMode === "scantling") addNumberField(grid, def, "height", "Gövde yüksekliği (mm)", "1", locked);
       addReadonly(grid, def.id, "span", "Açıklık (mm)", locked);
     }
 
@@ -343,7 +349,7 @@
 
     table(
       document.getElementById("memberTable"),
-      ["Eleman", "Var", "Hesaplanan adet", "Yerleşen", "Aralık / N", "Eşit aralık (mm)", "Kalınlık (mm)", "Yükseklik (mm)", "Açıklık (mm)"],
+      ["Eleman", "Var", "Hesaplanan adet", "Yerleşen", "Aralık / N", "Izgara aralığı (mm)", "Kalınlık (mm)", "Yükseklik (mm)", "Açıklık (mm)"],
       model.members.filter(function (m) { return m.kind !== "plate"; }).map(function (m) {
         const spacingText = m.every ? ("her " + m.every) : fmt(m.spacing_mm, 0);
         return [m.label, m.present ? "Evet" : "Hayır", m.count, m.placedCount, spacingText, fmtMm(m.fittedSpacing_m * 1000, 0), fmtMm(m.thickness_m * 1000, 1), fmtMm(m.height_m * 1000, 0), fmtMm(m.span_m * 1000, 0)];
@@ -360,16 +366,8 @@
       setDerived(m.id, "spacing", m.spacing_mm ? fmtMm(m.spacing_mm, 0) : "—");
     });
 
-    document.querySelectorAll('[data-member][data-field="spacing"]').forEach(function (input) {
-      const id = input.dataset.member;
-      if ((id === "floors" || id === "sideFrames") && !state.members[id].present) {
-        const rec = model.members.find(function (item) { return item.id === id; });
-        if (rec) setDerived(id, "spacing", fmtMm(rec.spacing_mm, 0));
-      }
-    });
-
     syncStarboardMirrors();
-    document.getElementById("statusLine").textContent = model.solids.length + " parça";
+    document.getElementById("statusLine").textContent = model.solids.length + " parça · ızgara " + (model.grid && model.grid.lineCount ? model.grid.lineCount : 0);
     syncHideButton();
   }
 
@@ -384,7 +382,7 @@
   }
 
   function bindVisibility() {
-    [["visOuter", "outer"], ["visInner", "inner"], ["visStructure", "structure"], ["visVolumes", "volumes"]].forEach(function (pair) {
+    [["visOuter", "outer"], ["visInner", "inner"], ["visStructure", "structure"], ["visGrid", "grid"], ["visVolumes", "volumes"]].forEach(function (pair) {
       document.getElementById(pair[0]).addEventListener("change", function (event) {
         viewer.visibility[pair[1]] = event.target.checked;
         viewer.applyVisibility();

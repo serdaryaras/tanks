@@ -8,20 +8,20 @@
     { id: "sideInnerHull", group: "side", region: "side", label: "Borda iç cidarı", kind: "plate" },
     { id: "deckPlate", group: "deck", region: "deck", label: "Güverte kaplaması", kind: "plate" },
     { id: "endBulkheads", group: "side", region: "cargo", label: "Kargo bölgesi uç perdeleri", kind: "plate" },
-    { id: "floors", group: "bottom", region: "bottom", label: "Enine posta", kind: "transverse", role: "ordinary", pair: "deepFloors" },
-    { id: "deepFloors", group: "bottom", region: "bottom", label: "Derin döşekler", kind: "transverse", role: "deep", pair: "floors", ordinaryId: "floors" },
-    { id: "girders", group: "bottom", region: "bottom", label: "Boyuna kirişler / tulani", kind: "longitudinal", role: "deep", pair: "bottomLongs", ordinaryId: "bottomLongs" },
-    { id: "bottomLongs", group: "bottom", region: "bottom", label: "Dip boyuna postaları", kind: "longitudinal", role: "ordinary", pair: "girders" },
-    { id: "innerBottomLongs", group: "bottom", region: "bottom", label: "İç dip boyuna postaları", kind: "longitudinal", role: "ordinary", pair: "girders" },
-    { id: "sideLongs", group: "side", region: "side", label: "Borda boyuna postaları", kind: "longitudinal", role: "ordinary", pair: "wingStringers" },
-    { id: "innerHullLongs", group: "side", region: "side", label: "İç cidar boyuna postaları", kind: "longitudinal", role: "ordinary", pair: "wingStringers" },
-    { id: "sideFrames", group: "side", region: "side", label: "Borda enine postaları", kind: "transverse", role: "ordinary", pair: "webFrames" },
-    { id: "webFrames", group: "side", region: "side", label: "Derin postalar", kind: "transverse", role: "deep", pair: "sideFrames", ordinaryId: "sideFrames" },
-    { id: "wingStringers", group: "side", region: "side", label: "Ara güverte / stringer", kind: "longitudinal", role: "deep", pair: "sideLongs", ordinaryId: "sideLongs" },
-    { id: "deckLongs", group: "deck", region: "deck", label: "Güverte boyuna postaları", kind: "longitudinal", role: "ordinary", pair: "deckGirders" },
-    { id: "deckFrames", group: "deck", region: "deck", label: "Güverte enine postaları", kind: "transverse", role: "ordinary", pair: "deepBeams" },
-    { id: "deepBeams", group: "deck", region: "deck", label: "Derin güverte kemereleri", kind: "transverse", role: "deep", pair: "deckFrames", ordinaryId: "deckFrames" },
-    { id: "deckGirders", group: "deck", region: "deck", label: "Boyuna güverte kirişleri", kind: "longitudinal", role: "deep", pair: "deckLongs", ordinaryId: "deckLongs" }
+    { id: "floors", group: "bottom", region: "bottom", label: "Enine posta", kind: "transverse", role: "ordinary", pair: "deepFloors", heightMode: "scantling" },
+    { id: "deepFloors", group: "bottom", region: "bottom", label: "Derin döşekler", kind: "transverse", role: "deep", pair: "floors", ordinaryId: "floors", heightMode: "db" },
+    { id: "girders", group: "bottom", region: "bottom", label: "Boyuna kirişler / tulani", kind: "longitudinal", role: "deep", pair: "bottomLongs", ordinaryId: "bottomLongs", heightMode: "db" },
+    { id: "bottomLongs", group: "bottom", region: "bottom", label: "Dip boyuna postaları", kind: "longitudinal", role: "ordinary", pair: "girders", heightMode: "scantling" },
+    { id: "innerBottomLongs", group: "bottom", region: "bottom", label: "İç dip boyuna postaları", kind: "longitudinal", role: "ordinary", pair: "girders", heightMode: "scantling" },
+    { id: "sideLongs", group: "side", region: "side", label: "Borda boyuna postaları", kind: "longitudinal", role: "ordinary", pair: "wingStringers", heightMode: "scantling" },
+    { id: "innerHullLongs", group: "side", region: "side", label: "İç cidar boyuna postaları", kind: "longitudinal", role: "ordinary", pair: "wingStringers", heightMode: "scantling" },
+    { id: "sideFrames", group: "side", region: "side", label: "Borda enine postaları", kind: "transverse", role: "ordinary", pair: "webFrames", heightMode: "scantling" },
+    { id: "webFrames", group: "side", region: "side", label: "Derin postalar", kind: "transverse", role: "deep", pair: "sideFrames", ordinaryId: "sideFrames", heightMode: "scantling" },
+    { id: "wingStringers", group: "side", region: "side", label: "Ara güverte / stringer", kind: "longitudinal", role: "deep", pair: "sideLongs", ordinaryId: "sideLongs", heightMode: "wing" },
+    { id: "deckLongs", group: "deck", region: "deck", label: "Güverte boyuna postaları", kind: "longitudinal", role: "ordinary", pair: "deckGirders", heightMode: "scantling" },
+    { id: "deckFrames", group: "deck", region: "deck", label: "Güverte enine postaları", kind: "transverse", role: "ordinary", pair: "deepBeams", heightMode: "scantling" },
+    { id: "deepBeams", group: "deck", region: "deck", label: "Derin güverte kemereleri", kind: "transverse", role: "deep", pair: "deckFrames", ordinaryId: "deckFrames", heightMode: "scantling" },
+    { id: "deckGirders", group: "deck", region: "deck", label: "Boyuna güverte kirişleri", kind: "longitudinal", role: "deep", pair: "deckLongs", ordinaryId: "deckLongs", heightMode: "scantling" }
   ];
 
   const DEFAULTS = {
@@ -30,6 +30,8 @@
     D: 7.8,
     dbHeight: 1.1,
     wingWidth: 0.8,
+    longSpacing: 680,
+    transSpacing: 680,
     deckMembers: "below",
     members: {
       bottomShell: { present: true, thickness: 12 },
@@ -38,18 +40,18 @@
       sideInnerHull: { present: true, thickness: 10 },
       deckPlate: { present: true, thickness: 10 },
       endBulkheads: { present: true, thickness: 10 },
-      floors: { present: false, spacing: 680, thickness: 10, height: 150 },
+      floors: { present: false, thickness: 10, height: 150 },
       deepFloors: { present: true, every: 4, thickness: 12 },
       girders: { present: true, every: 3, thickness: 12 },
-      bottomLongs: { present: true, spacing: 680, thickness: 12, height: 120 },
-      innerBottomLongs: { present: true, spacing: 680, thickness: 12, height: 120 },
-      sideLongs: { present: true, spacing: 680, thickness: 12, height: 120 },
-      innerHullLongs: { present: true, spacing: 680, thickness: 12, height: 120 },
-      sideFrames: { present: false, spacing: 680, thickness: 10, height: 150 },
+      bottomLongs: { present: true, thickness: 12, height: 120 },
+      innerBottomLongs: { present: true, thickness: 12, height: 120 },
+      sideLongs: { present: true, thickness: 12, height: 120 },
+      innerHullLongs: { present: true, thickness: 12, height: 120 },
+      sideFrames: { present: false, thickness: 10, height: 150 },
       webFrames: { present: true, every: 4, thickness: 12, height: 450 },
       wingStringers: { present: true, every: 3, thickness: 10 },
-      deckLongs: { present: true, spacing: 680, thickness: 12, height: 120 },
-      deckFrames: { present: true, spacing: 680, thickness: 10, height: 150 },
+      deckLongs: { present: true, thickness: 12, height: 120 },
+      deckFrames: { present: true, thickness: 10, height: 150 },
       deepBeams: { present: true, every: 4, thickness: 12, height: 400 },
       deckGirders: { present: true, every: 4, thickness: 12, height: 450 }
     }
@@ -76,32 +78,19 @@
     const span = Math.max(0, num(length, 0));
     const step = Math.max(0, num(spacing, 0));
     if (span <= 0 || step <= 0) return 0;
-    return Math.max(1, Math.floor(span / step + 1e-9));
+    return Math.max(0, Math.floor(span / step + 1e-9));
   }
 
-  function equalInside(length, count, centered) {
-    const n = Math.max(0, Math.floor(num(count, 0)));
+  function gridStations(length, spacingM, origin, centered) {
     const span = Math.max(0, num(length, 0));
-    if (n <= 0 || span <= 0) return [];
-    const gap = span / (n + 1);
-    const values = [];
-    for (let i = 1; i <= n; i += 1) {
-      values.push(centered ? -span / 2 + i * gap : i * gap);
-    }
-    return values;
-  }
-
-  function equalAlong(y0, y1, count) {
-    return equalInside(y1 - y0, count, false).map(function (offset) {
-      return y0 + offset;
-    });
-  }
-
-  function actualSpacing(length, count) {
-    const n = Math.max(0, Math.floor(num(count, 0)));
-    const span = Math.max(0, num(length, 0));
-    if (n <= 0 || span <= 0) return 0;
-    return span / (n + 1);
+    const step = Math.max(0, num(spacingM, 0));
+    const count = fitCount(span, step);
+    if (count <= 0) return { count: 0, spacingM: step, fittedM: step, stations: [] };
+    const used = (count - 1) * step;
+    const start = (centered ? -span / 2 : num(origin, 0)) + (span - used) / 2;
+    const stations = [];
+    for (let i = 0; i < count; i += 1) stations.push(start + i * step);
+    return { count: count, spacingM: step, fittedM: step, stations: stations };
   }
 
   function nearlySame(a, b) {
@@ -134,7 +123,6 @@
     const presentDefault = def.present !== false;
     return {
       present: src.present == null ? presentDefault : src.present !== false && src.present !== "false",
-      spacingMm: Math.max(0, num(src.spacing, def.spacing || 0)),
       thicknessMm: Math.max(0, num(src.thickness, def.thickness || 0)),
       heightMm: Math.max(0, num(src.height, def.height || 0)),
       every: Math.max(1, Math.floor(num(src.every, def.every || 1)))
@@ -145,11 +133,11 @@
     return state.present && state.thicknessMm > 0;
   }
 
-  function plateArea(id, L, B, D, cargoB, cargoH) {
-    if (id === "bottomShell" || id === "deckPlate") return B * L;
-    if (id === "innerBottom") return cargoB * L;
-    if (id === "sideShell" || id === "sideInnerHull") return 2 * D * L;
-    if (id === "endBulkheads") return 2 * (cargoB * cargoH + cargoB * (D - cargoH) + 2 * ((B - cargoB) / 2) * D);
+  function plateArea(id, L, B, D, cargoH) {
+    if (id === "bottomShell" || id === "innerBottom" || id === "deckPlate") return B * L;
+    if (id === "sideShell") return 2 * D * L;
+    if (id === "sideInnerHull") return 2 * cargoH * L;
+    if (id === "endBulkheads") return 2 * B * D;
     return 0;
   }
 
@@ -159,14 +147,14 @@
   }
 
   function plateDerived(id, env) {
-    if (id === "bottomShell" || id === "deckPlate") {
+    if (id === "bottomShell" || id === "deckPlate" || id === "innerBottom") {
       return { span_m: env.B, lengthEach_m: env.L, height_m: env.B };
     }
-    if (id === "innerBottom") {
-      return { span_m: env.cargoBreadth, lengthEach_m: env.L, height_m: env.cargoBreadth };
-    }
-    if (id === "sideShell" || id === "sideInnerHull") {
+    if (id === "sideShell") {
       return { span_m: env.D, lengthEach_m: env.L, height_m: env.D };
+    }
+    if (id === "sideInnerHull") {
+      return { span_m: env.cargoHeight, lengthEach_m: env.L, height_m: env.cargoHeight };
     }
     if (id === "endBulkheads") {
       return { span_m: env.B, lengthEach_m: env.B, height_m: env.D };
@@ -179,7 +167,7 @@
     return env.D - deckThickness - memberHeight / 2;
   }
 
-  function emptyRecord(def, state) {
+  function emptyRecord(def, state, spacingMm) {
     return {
       id: def.id,
       label: def.label,
@@ -188,9 +176,9 @@
       present: false,
       count: 0,
       placedCount: 0,
-      spacing_m: mmToM(state.spacingMm),
-      spacing_mm: state.spacingMm,
-      fittedSpacing_m: mmToM(state.spacingMm),
+      spacing_m: mmToM(spacingMm),
+      spacing_mm: spacingMm,
+      fittedSpacing_m: mmToM(spacingMm),
       every: def.role === "deep" ? state.every : 0,
       thickness_m: mmToM(state.thicknessMm),
       thickness_mm: state.thicknessMm,
@@ -206,6 +194,87 @@
     };
   }
 
+  function memberSpacingMm(def, transMm, longMm) {
+    if (!def || def.kind === "plate") return 0;
+    return def.kind === "transverse" ? transMm : longMm;
+  }
+
+  function buildCargoGrid(env, transPlan, cargoLongPlan, hullLongPlan) {
+    const lines = [];
+    const L = env.L;
+    const dbH = env.dbHeight;
+    const cargoB = env.cargoBreadth;
+    const cargoH = env.cargoHeight;
+    const D = env.D;
+    const half = cargoB / 2;
+    const yTop = dbH;
+    const yDeck = D;
+    const inset = 0.012;
+
+    function addLine(surface, x1, y1, z1, x2, y2, z2) {
+      lines.push({
+        surface: surface,
+        region: "cargo",
+        band: surface === "deck" ? "deck" : surface === "tankTop" ? "db" : "hold",
+        x1: x1, y1: y1, z1: z1, x2: x2, y2: y2, z2: z2
+      });
+    }
+
+    transPlan.stations.forEach(function (x) {
+      addLine("tankTop", x, yTop + inset, -half, x, yTop + inset, half);
+      addLine("deck", x, yDeck + inset, -half, x, yDeck + inset, half);
+      addLine("innerHullPort", x, dbH, -half - inset, x, D, -half - inset);
+      addLine("innerHullStarboard", x, dbH, half + inset, x, D, half + inset);
+      addLine("aft", inset, dbH, -half, inset, D, -half);
+      addLine("aft", inset, dbH, half, inset, D, half);
+      addLine("forward", L - inset, dbH, -half, L - inset, D, -half);
+      addLine("forward", L - inset, dbH, half, L - inset, D, half);
+    });
+
+    cargoLongPlan.stations.forEach(function (z) {
+      addLine("tankTop", 0, yTop + inset, z, L, yTop + inset, z);
+      addLine("deck", 0, yDeck + inset, z, L, yDeck + inset, z);
+      addLine("aft", inset, dbH, z, inset, D, z);
+      addLine("forward", L - inset, dbH, z, L - inset, D, z);
+    });
+
+    hullLongPlan.stations.forEach(function (y) {
+      addLine("innerHullPort", 0, y, -half - inset, L, y, -half - inset);
+      addLine("innerHullStarboard", 0, y, half + inset, L, y, half + inset);
+      addLine("aft", inset, y, -half, inset, y, half);
+      addLine("forward", L - inset, y, -half, L - inset, y, half);
+    });
+
+    addLine("tankTop", 0, yTop + inset, -half, L, yTop + inset, -half);
+    addLine("tankTop", 0, yTop + inset, half, L, yTop + inset, half);
+    addLine("tankTop", 0, yTop + inset, -half, 0, yTop + inset, half);
+    addLine("tankTop", L, yTop + inset, -half, L, yTop + inset, half);
+    addLine("deck", 0, yDeck + inset, -half, L, yDeck + inset, -half);
+    addLine("deck", 0, yDeck + inset, half, L, yDeck + inset, half);
+    addLine("deck", 0, yDeck + inset, -half, 0, yDeck + inset, half);
+    addLine("deck", L, yDeck + inset, -half, L, yDeck + inset, half);
+    addLine("innerHullPort", 0, dbH, -half - inset, L, dbH, -half - inset);
+    addLine("innerHullPort", 0, D, -half - inset, L, D, -half - inset);
+    addLine("innerHullPort", 0, dbH, -half - inset, 0, D, -half - inset);
+    addLine("innerHullPort", L, dbH, -half - inset, L, D, -half - inset);
+    addLine("innerHullStarboard", 0, dbH, half + inset, L, dbH, half + inset);
+    addLine("innerHullStarboard", 0, D, half + inset, L, D, half + inset);
+    addLine("innerHullStarboard", 0, dbH, half + inset, 0, D, half + inset);
+    addLine("innerHullStarboard", L, dbH, half + inset, L, D, half + inset);
+    addLine("aft", inset, dbH, -half, inset, dbH, half);
+    addLine("aft", inset, D, -half, inset, D, half);
+    addLine("forward", L - inset, dbH, -half, L - inset, dbH, half);
+    addLine("forward", L - inset, D, -half, L - inset, D, half);
+
+    return {
+      surfaces: ["tankTop", "deck", "innerHullPort", "innerHullStarboard", "aft", "forward"],
+      transSpacing_mm: mToMm(transPlan.spacingM),
+      longSpacing_mm: mToMm(cargoLongPlan.spacingM),
+      lineCount: lines.length,
+      lines: lines
+    };
+  }
+
   function buildCargoModel(input) {
     const params = input || {};
     const L = Math.max(0.1, num(params.L, DEFAULTS.L));
@@ -215,6 +284,10 @@
     const wing = Math.min(B / 2 - 0.05, Math.max(0.05, num(params.wingWidth, DEFAULTS.wingWidth)));
     const cargoB = B - 2 * wing;
     const cargoH = D - dbH;
+    const longMm = Math.max(1, num(params.longSpacing, DEFAULTS.longSpacing));
+    const transMm = Math.max(1, num(params.transSpacing, DEFAULTS.transSpacing));
+    const longM = mmToM(longMm);
+    const transM = mmToM(transMm);
     const deckAbove = params.deckMembers === "above";
     const warnings = [];
     const env = {
@@ -225,6 +298,8 @@
       wingWidth: wing,
       cargoBreadth: cargoB,
       cargoHeight: cargoH,
+      longSpacing_mm: longMm,
+      transSpacing_mm: transMm,
       deckMembers: deckAbove ? "above" : "below"
     };
 
@@ -256,52 +331,40 @@
 
     const st = states();
 
-    function ordinaryStations(id, length, alongHeight, y0, y1) {
-      const state = st[id];
-      const spacingM = mmToM(state.spacingMm);
-      const count = fitCount(length, spacingM);
-      const alongFrames = id === "floors" || id === "sideFrames" || id === "deckFrames";
-      const stations = alongHeight ? equalAlong(y0, y1, count) : equalInside(length, count, !alongFrames);
-      return { count: count, spacingM: spacingM, fittedM: actualSpacing(length, count), stations: stations };
-    }
+    const transPlan = gridStations(L, transM, 0, false);
+    const bottomLongPlan = gridStations(B, longM, 0, true);
+    const cargoLongPlan = gridStations(cargoB, longM, 0, true);
+    const hullLongPlan = gridStations(cargoH, longM, dbH, false);
+    const deckLongPlan = gridStations(B, longM, 0, true);
 
-    const floorPlan = ordinaryStations("floors", L, false);
-    const sideFramePlan = ordinaryStations("sideFrames", L, false);
-    const deckFramePlan = ordinaryStations("deckFrames", L, false);
-    const bottomLongPlan = ordinaryStations("bottomLongs", cargoB, false);
-    bottomLongPlan.stations = equalInside(cargoB, bottomLongPlan.count, true);
-    const innerBottomLongPlan = ordinaryStations("innerBottomLongs", cargoB, false);
-    innerBottomLongPlan.stations = equalInside(cargoB, innerBottomLongPlan.count, true);
-    const sideLongPlan = ordinaryStations("sideLongs", D, true, 0, D);
-    const innerHullLongPlan = ordinaryStations("innerHullLongs", D, true, 0, D);
-    const deckLongPlan = ordinaryStations("deckLongs", B, false);
-    deckLongPlan.stations = equalInside(B, deckLongPlan.count, true);
-
-    const deepFloorStations = active(st.deepFloors) ? pickEvery(floorPlan.stations, st.deepFloors.every) : [];
-    const webFrameStations = active(st.webFrames) ? pickEvery(sideFramePlan.stations, st.webFrames.every) : [];
-    const deepBeamStations = active(st.deepBeams) ? pickEvery(deckFramePlan.stations, st.deepBeams.every) : [];
+    const deepFloorStations = active(st.deepFloors) ? pickEvery(transPlan.stations, st.deepFloors.every) : [];
+    const webFrameStations = active(st.webFrames) ? pickEvery(transPlan.stations, st.webFrames.every) : [];
+    const deepBeamStations = active(st.deepBeams) ? pickEvery(transPlan.stations, st.deepBeams.every) : [];
     const girderStations = active(st.girders) ? pickEvery(bottomLongPlan.stations, st.girders.every) : [];
-    const stringerStations = active(st.wingStringers) ? pickEvery(sideLongPlan.stations, st.wingStringers.every) : [];
+    const stringerStations = active(st.wingStringers) ? pickEvery(hullLongPlan.stations, st.wingStringers.every) : [];
     const deckGirderStations = active(st.deckGirders)
       ? pickEvery(deckLongPlan.stations.filter(function (z) { return Math.abs(z) <= cargoB / 2 + 1e-9; }), st.deckGirders.every)
       : [];
 
-    const ordinaryFloorStations = active(st.floors) ? omitStations(floorPlan.stations, deepFloorStations) : [];
-    const ordinarySideFrameStations = active(st.sideFrames) ? omitStations(sideFramePlan.stations, webFrameStations) : [];
-    const ordinaryDeckFrameStations = active(st.deckFrames) ? omitStations(deckFramePlan.stations, deepBeamStations) : [];
+    const ordinaryFloorStations = active(st.floors) ? omitStations(transPlan.stations, deepFloorStations) : [];
+    const ordinarySideFrameStations = active(st.sideFrames) ? omitStations(transPlan.stations, webFrameStations) : [];
+    const ordinaryDeckFrameStations = active(st.deckFrames) ? omitStations(transPlan.stations, deepBeamStations) : [];
     const ordinaryBottomLongStations = active(st.bottomLongs) ? omitStations(bottomLongPlan.stations, girderStations) : [];
-    const ordinaryInnerBottomLongStations = active(st.innerBottomLongs) ? omitStations(innerBottomLongPlan.stations, girderStations) : [];
-    const ordinarySideLongStations = active(st.sideLongs) ? omitStations(sideLongPlan.stations, stringerStations) : [];
-    const ordinaryInnerHullLongStations = active(st.innerHullLongs) ? omitStations(innerHullLongPlan.stations, stringerStations) : [];
+    const ordinaryInnerBottomLongStations = active(st.innerBottomLongs) ? omitStations(bottomLongPlan.stations, girderStations) : [];
+    const ordinarySideLongStations = active(st.sideLongs) ? omitStations(hullLongPlan.stations, stringerStations) : [];
+    const ordinaryInnerHullLongStations = active(st.innerHullLongs) ? omitStations(hullLongPlan.stations, stringerStations) : [];
     const ordinaryDeckLongStations = active(st.deckLongs) ? omitStations(deckLongPlan.stations, deckGirderStations) : [];
 
     MEMBER_DEFS.forEach(function (def) {
       const state = st[def.id];
-      const record = emptyRecord(def, state);
+      const spacingMm = memberSpacingMm(def, transMm, longMm);
+      const record = emptyRecord(def, state, spacingMm);
       record.present = active(state);
-      if (!active(state) && (def.id === "floors" || def.id === "sideFrames")) {
-        record.fittedSpacing_m = def.id === "floors" ? floorPlan.fittedM : sideFramePlan.fittedM;
-        record.stations = def.id === "floors" ? floorPlan.stations.slice() : sideFramePlan.stations.slice();
+      if (def.kind !== "plate") {
+        record.fittedSpacing_m = def.kind === "transverse" ? transPlan.fittedM : bottomLongPlan.fittedM;
+        if (def.id === "floors" || def.id === "sideFrames" || def.id === "deckFrames" || def.id === "deepFloors" || def.id === "webFrames" || def.id === "deepBeams") {
+          record.stations = transPlan.stations.slice();
+        }
       }
       records[def.id] = record;
 
@@ -322,7 +385,7 @@
 
       if (def.kind === "plate") {
         const derived = plateDerived(def.id, env);
-        const area = plateArea(def.id, L, B, D, cargoB, cargoH);
+        const area = plateArea(def.id, L, B, D, cargoH);
         const count = plateCount(def.id);
         record.count = count;
         record.placedCount = count;
@@ -351,6 +414,8 @@
           addSolid({ role: "outer", kind: "plate", region: "wingPort", band: "db", group: def.id, x: L / 2, y: t / 2, z: wingZ(-1), sx: L, sy: t, sz: wing });
         } else if (def.id === "innerBottom") {
           addSolid({ role: "inner", kind: "plate", region: "cargo", band: "db", group: def.id, x: L / 2, y: dbH - t / 2, z: 0, sx: L, sy: t, sz: cargoB });
+          addSolid({ role: "inner", kind: "plate", region: "wingStarboard", band: "db", group: def.id, x: L / 2, y: dbH - t / 2, z: wingZ(1), sx: L, sy: t, sz: wing });
+          addSolid({ role: "inner", kind: "plate", region: "wingPort", band: "db", group: def.id, x: L / 2, y: dbH - t / 2, z: wingZ(-1), sx: L, sy: t, sz: wing });
         } else if (def.id === "deckPlate") {
           addSolid({ role: "outer", kind: "plate", region: "deck", band: "deck", group: def.id, x: L / 2, y: D - t / 2, z: 0, sx: L, sy: t, sz: cargoB });
           addSolid({ role: "outer", kind: "plate", region: "deck", band: "deck", group: def.id, x: L / 2, y: D - t / 2, z: wingZ(1), sx: L, sy: t, sz: wing });
@@ -360,17 +425,17 @@
           addSolid({ role: "outer", kind: "plate", region: "wingPort", band: "hold", group: def.id, x: L / 2, y: D / 2, z: -B / 2 + t / 2, sx: L, sy: D, sz: t });
         } else if (def.id === "sideInnerHull") {
           const z = cargoB / 2 + t / 2;
-          addSolid({ role: "inner", kind: "plate", region: "wingStarboard", band: "hold", group: def.id, x: L / 2, y: D / 2, z: z, sx: L, sy: D, sz: t });
-          addSolid({ role: "inner", kind: "plate", region: "wingPort", band: "hold", group: def.id, x: L / 2, y: D / 2, z: -z, sx: L, sy: D, sz: t });
+          addSolid({ role: "inner", kind: "plate", region: "wingStarboard", band: "hold", group: def.id, x: L / 2, y: dbH + cargoH / 2, z: z, sx: L, sy: cargoH, sz: t });
+          addSolid({ role: "inner", kind: "plate", region: "wingPort", band: "hold", group: def.id, x: L / 2, y: dbH + cargoH / 2, z: -z, sx: L, sy: cargoH, sz: t });
         } else if (def.id === "endBulkheads") {
           addSolid({ role: "outer", kind: "plate", region: "cargo", band: "hold", group: def.id, x: t / 2, y: dbH + cargoH / 2, z: 0, sx: t, sy: cargoH, sz: cargoB });
           addSolid({ role: "outer", kind: "plate", region: "cargo", band: "hold", group: def.id, x: L - t / 2, y: dbH + cargoH / 2, z: 0, sx: t, sy: cargoH, sz: cargoB });
-          addSolid({ role: "outer", kind: "plate", region: "bottom", band: "db", group: def.id, x: t / 2, y: dbH / 2, z: 0, sx: t, sy: dbH, sz: cargoB });
-          addSolid({ role: "outer", kind: "plate", region: "bottom", band: "db", group: def.id, x: L - t / 2, y: dbH / 2, z: 0, sx: t, sy: dbH, sz: cargoB });
-          addSolid({ role: "outer", kind: "plate", region: "wingStarboard", band: "hold", group: def.id, x: t / 2, y: D / 2, z: wingZ(1), sx: t, sy: D, sz: wing });
-          addSolid({ role: "outer", kind: "plate", region: "wingStarboard", band: "hold", group: def.id, x: L - t / 2, y: D / 2, z: wingZ(1), sx: t, sy: D, sz: wing });
-          addSolid({ role: "outer", kind: "plate", region: "wingPort", band: "hold", group: def.id, x: t / 2, y: D / 2, z: wingZ(-1), sx: t, sy: D, sz: wing });
-          addSolid({ role: "outer", kind: "plate", region: "wingPort", band: "hold", group: def.id, x: L - t / 2, y: D / 2, z: wingZ(-1), sx: t, sy: D, sz: wing });
+          addSolid({ role: "outer", kind: "plate", region: "bottom", band: "db", group: def.id, x: t / 2, y: dbH / 2, z: 0, sx: t, sy: dbH, sz: B });
+          addSolid({ role: "outer", kind: "plate", region: "bottom", band: "db", group: def.id, x: L - t / 2, y: dbH / 2, z: 0, sx: t, sy: dbH, sz: B });
+          addSolid({ role: "outer", kind: "plate", region: "wingStarboard", band: "hold", group: def.id, x: t / 2, y: dbH + cargoH / 2, z: wingZ(1), sx: t, sy: cargoH, sz: wing });
+          addSolid({ role: "outer", kind: "plate", region: "wingStarboard", band: "hold", group: def.id, x: L - t / 2, y: dbH + cargoH / 2, z: wingZ(1), sx: t, sy: cargoH, sz: wing });
+          addSolid({ role: "outer", kind: "plate", region: "wingPort", band: "hold", group: def.id, x: t / 2, y: dbH + cargoH / 2, z: wingZ(-1), sx: t, sy: cargoH, sz: wing });
+          addSolid({ role: "outer", kind: "plate", region: "wingPort", band: "hold", group: def.id, x: L - t / 2, y: dbH + cargoH / 2, z: wingZ(-1), sx: t, sy: cargoH, sz: wing });
         }
         membersOut.push(record);
         return;
@@ -408,63 +473,48 @@
     const floorT = Math.max(mmToM(st.floors.thicknessMm), 0.003);
     const deepFloorT = Math.max(mmToM(st.deepFloors.thicknessMm), 0.003);
     const ordinaryFloorH = Math.max(mmToM(st.floors.heightMm), 0.01);
+    const floorH = dbH;
+
+    function placeDeepFloors(stations, thickness) {
+      stations.forEach(function (x) {
+        addSolid({ role: "deep", kind: "transverse", region: "bottom", band: "db", group: "deepFloors", x: x, y: floorH / 2, z: 0, sx: thickness, sy: floorH, sz: cargoB });
+        addSolid({ role: "deep", kind: "transverse", region: "wingStarboard", band: "db", group: "deepFloors", x: x, y: floorH / 2, z: wingZ(1), sx: thickness, sy: floorH, sz: wing });
+        addSolid({ role: "deep", kind: "transverse", region: "wingPort", band: "db", group: "deepFloors", x: x, y: floorH / 2, z: wingZ(-1), sx: thickness, sy: floorH, sz: wing });
+      });
+    }
 
     if (records.floors.present) {
       ordinaryFloorStations.forEach(function (x) {
-        addSolid({
-          role: "structure",
-          kind: "transverse",
-          region: "bottom",
-          band: "db",
-          group: "floors",
-          x: x,
-          y: ordinaryFloorH / 2,
-          z: 0,
-          sx: floorT,
-          sy: ordinaryFloorH,
-          sz: cargoB
-        });
+        addSolid({ role: "structure", kind: "transverse", region: "bottom", band: "db", group: "floors", x: x, y: ordinaryFloorH / 2, z: 0, sx: floorT, sy: ordinaryFloorH, sz: cargoB });
+        addSolid({ role: "structure", kind: "transverse", region: "wingStarboard", band: "db", group: "floors", x: x, y: ordinaryFloorH / 2, z: wingZ(1), sx: floorT, sy: ordinaryFloorH, sz: wing });
+        addSolid({ role: "structure", kind: "transverse", region: "wingPort", band: "db", group: "floors", x: x, y: ordinaryFloorH / 2, z: wingZ(-1), sx: floorT, sy: ordinaryFloorH, sz: wing });
       });
       finishMember("floors", {
         count: ordinaryFloorStations.length,
         placedCount: ordinaryFloorStations.length,
-        spacing_m: floorPlan.spacingM,
-        spacing_mm: st.floors.spacingMm,
-        fittedSpacing_m: floorPlan.fittedM,
+        spacing_m: transPlan.spacingM,
+        spacing_mm: transMm,
+        fittedSpacing_m: transPlan.fittedM,
         height_m: ordinaryFloorH,
-        span_m: cargoB,
-        lengthEach_m: cargoB,
-        totalLength_m: ordinaryFloorStations.length * cargoB,
+        span_m: B,
+        lengthEach_m: B,
+        totalLength_m: ordinaryFloorStations.length * B,
         stations: ordinaryFloorStations
       });
     }
     if (records.deepFloors.present) {
-      deepFloorStations.forEach(function (x) {
-        addSolid({
-          role: "deep",
-          kind: "transverse",
-          region: "bottom",
-          band: "db",
-          group: "deepFloors",
-          x: x,
-          y: dbH / 2,
-          z: 0,
-          sx: deepFloorT,
-          sy: dbH,
-          sz: cargoB
-        });
-      });
+      placeDeepFloors(deepFloorStations, deepFloorT);
       finishMember("deepFloors", {
         count: deepFloorStations.length,
         placedCount: deepFloorStations.length,
-        spacing_m: floorPlan.fittedM * st.deepFloors.every,
-        spacing_mm: mToMm(floorPlan.fittedM * st.deepFloors.every),
-        fittedSpacing_m: floorPlan.fittedM * st.deepFloors.every,
+        spacing_m: transPlan.fittedM * st.deepFloors.every,
+        spacing_mm: mToMm(transPlan.fittedM * st.deepFloors.every),
+        fittedSpacing_m: transPlan.fittedM * st.deepFloors.every,
         every: st.deepFloors.every,
-        height_m: dbH,
-        span_m: cargoB,
-        lengthEach_m: cargoB,
-        totalLength_m: deepFloorStations.length * cargoB,
+        height_m: floorH,
+        span_m: B,
+        lengthEach_m: B,
+        totalLength_m: deepFloorStations.length * B,
         stations: deepFloorStations
       });
     }
@@ -473,7 +523,8 @@
     const girderT = Math.max(mmToM(st.girders.thicknessMm), 0.003);
     if (records.girders.present) {
       girderStations.forEach(function (z) {
-        addSolid({ role: "deep", kind: "longitudinal", region: "bottom", band: "db", group: "girders", x: L / 2, y: girderH / 2, z: z, sx: L, sy: girderH, sz: girderT });
+        const region = Math.abs(z) <= cargoB / 2 ? "bottom" : z > 0 ? "wingStarboard" : "wingPort";
+        addSolid({ role: "deep", kind: "longitudinal", region: region, band: "db", group: "girders", x: L / 2, y: girderH / 2, z: z, sx: L, sy: girderH, sz: girderT });
       });
       finishMember("girders", {
         count: girderStations.length,
@@ -492,7 +543,8 @@
 
     function placeLongs(id, stations, y, heightM, thicknessM) {
       stations.forEach(function (z) {
-        addSolid({ role: "structure", kind: "longitudinal", region: "bottom", band: "db", group: id, x: L / 2, y: y, z: z, sx: L, sy: heightM, sz: thicknessM });
+        const region = Math.abs(z) <= cargoB / 2 ? "bottom" : z > 0 ? "wingStarboard" : "wingPort";
+        addSolid({ role: "structure", kind: "longitudinal", region: region, band: "db", group: id, x: L / 2, y: y, z: z, sx: L, sy: heightM, sz: thicknessM });
       });
     }
 
@@ -504,7 +556,7 @@
         count: ordinaryBottomLongStations.length,
         placedCount: ordinaryBottomLongStations.length,
         spacing_m: bottomLongPlan.spacingM,
-        spacing_mm: st.bottomLongs.spacingMm,
+        spacing_mm: longMm,
         fittedSpacing_m: bottomLongPlan.fittedM,
         height_m: h,
         span_m: L,
@@ -520,9 +572,9 @@
       finishMember("innerBottomLongs", {
         count: ordinaryInnerBottomLongStations.length,
         placedCount: ordinaryInnerBottomLongStations.length,
-        spacing_m: innerBottomLongPlan.spacingM,
-        spacing_mm: st.innerBottomLongs.spacingMm,
-        fittedSpacing_m: innerBottomLongPlan.fittedM,
+        spacing_m: bottomLongPlan.spacingM,
+        spacing_mm: longMm,
+        fittedSpacing_m: bottomLongPlan.fittedM,
         height_m: h,
         span_m: L,
         lengthEach_m: L,
@@ -552,9 +604,9 @@
       finishMember("sideLongs", {
         count: ordinarySideLongStations.length * 2,
         placedCount: ordinarySideLongStations.length * 2,
-        spacing_m: sideLongPlan.spacingM,
-        spacing_mm: st.sideLongs.spacingMm,
-        fittedSpacing_m: sideLongPlan.fittedM,
+        spacing_m: hullLongPlan.spacingM,
+        spacing_mm: longMm,
+        fittedSpacing_m: hullLongPlan.fittedM,
         height_m: h,
         span_m: L,
         lengthEach_m: L,
@@ -569,9 +621,9 @@
       finishMember("innerHullLongs", {
         count: ordinaryInnerHullLongStations.length * 2,
         placedCount: ordinaryInnerHullLongStations.length * 2,
-        spacing_m: innerHullLongPlan.spacingM,
-        spacing_mm: st.innerHullLongs.spacingMm,
-        fittedSpacing_m: innerHullLongPlan.fittedM,
+        spacing_m: hullLongPlan.spacingM,
+        spacing_mm: longMm,
+        fittedSpacing_m: hullLongPlan.fittedM,
         height_m: h,
         span_m: L,
         lengthEach_m: L,
@@ -584,56 +636,20 @@
       const depth = Math.min(webH, wing);
       stations.forEach(function (x) {
         addSolid({
-          role: "structure",
-          kind: "transverse",
-          region: "wingStarboard",
-          band: "hold",
-          group: "sideFrames",
-          x: x,
-          y: D / 2,
-          z: B / 2 - depth / 2,
-          sx: thicknessM,
-          sy: D,
-          sz: depth
+          role: "structure", kind: "transverse", region: "wingStarboard", band: "hold", group: "sideFrames",
+          x: x, y: dbH + cargoH / 2, z: B / 2 - depth / 2, sx: thicknessM, sy: cargoH, sz: depth
         });
         addSolid({
-          role: "structure",
-          kind: "transverse",
-          region: "wingStarboard",
-          band: "hold",
-          group: "sideFrames",
-          x: x,
-          y: D / 2,
-          z: cargoB / 2 + depth / 2,
-          sx: thicknessM,
-          sy: D,
-          sz: depth
+          role: "structure", kind: "transverse", region: "wingStarboard", band: "hold", group: "sideFrames",
+          x: x, y: dbH + cargoH / 2, z: cargoB / 2 + depth / 2, sx: thicknessM, sy: cargoH, sz: depth
         });
         addSolid({
-          role: "structure",
-          kind: "transverse",
-          region: "wingPort",
-          band: "hold",
-          group: "sideFrames",
-          x: x,
-          y: D / 2,
-          z: -B / 2 + depth / 2,
-          sx: thicknessM,
-          sy: D,
-          sz: depth
+          role: "structure", kind: "transverse", region: "wingPort", band: "hold", group: "sideFrames",
+          x: x, y: dbH + cargoH / 2, z: -B / 2 + depth / 2, sx: thicknessM, sy: cargoH, sz: depth
         });
         addSolid({
-          role: "structure",
-          kind: "transverse",
-          region: "wingPort",
-          band: "hold",
-          group: "sideFrames",
-          x: x,
-          y: D / 2,
-          z: -(cargoB / 2 + depth / 2),
-          sx: thicknessM,
-          sy: D,
-          sz: depth
+          role: "structure", kind: "transverse", region: "wingPort", band: "hold", group: "sideFrames",
+          x: x, y: dbH + cargoH / 2, z: -(cargoB / 2 + depth / 2), sx: thicknessM, sy: cargoH, sz: depth
         });
       });
     }
@@ -641,30 +657,12 @@
     function placeDeepSideFrames(stations, thicknessM) {
       stations.forEach(function (x) {
         addSolid({
-          role: "deep",
-          kind: "transverse",
-          region: "wingStarboard",
-          band: "hold",
-          group: "webFrames",
-          x: x,
-          y: D / 2,
-          z: wingZ(1),
-          sx: thicknessM,
-          sy: D,
-          sz: wing
+          role: "deep", kind: "transverse", region: "wingStarboard", band: "hold", group: "webFrames",
+          x: x, y: dbH + cargoH / 2, z: wingZ(1), sx: thicknessM, sy: cargoH, sz: wing
         });
         addSolid({
-          role: "deep",
-          kind: "transverse",
-          region: "wingPort",
-          band: "hold",
-          group: "webFrames",
-          x: x,
-          y: D / 2,
-          z: wingZ(-1),
-          sx: thicknessM,
-          sy: D,
-          sz: wing
+          role: "deep", kind: "transverse", region: "wingPort", band: "hold", group: "webFrames",
+          x: x, y: dbH + cargoH / 2, z: wingZ(-1), sx: thicknessM, sy: cargoH, sz: wing
         });
       });
     }
@@ -676,13 +674,13 @@
       finishMember("sideFrames", {
         count: ordinarySideFrameStations.length * 4,
         placedCount: ordinarySideFrameStations.length * 4,
-        spacing_m: sideFramePlan.spacingM,
-        spacing_mm: st.sideFrames.spacingMm,
-        fittedSpacing_m: sideFramePlan.fittedM,
+        spacing_m: transPlan.spacingM,
+        spacing_mm: transMm,
+        fittedSpacing_m: transPlan.fittedM,
         height_m: webH,
         span_m: webH,
-        lengthEach_m: D,
-        totalLength_m: ordinarySideFrameStations.length * 4 * D,
+        lengthEach_m: cargoH,
+        totalLength_m: ordinarySideFrameStations.length * 4 * cargoH,
         stations: ordinarySideFrameStations
       });
     }
@@ -693,14 +691,14 @@
       finishMember("webFrames", {
         count: webFrameStations.length * 2,
         placedCount: webFrameStations.length * 2,
-        spacing_m: sideFramePlan.fittedM * st.webFrames.every,
-        spacing_mm: mToMm(sideFramePlan.fittedM * st.webFrames.every),
-        fittedSpacing_m: sideFramePlan.fittedM * st.webFrames.every,
+        spacing_m: transPlan.fittedM * st.webFrames.every,
+        spacing_mm: mToMm(transPlan.fittedM * st.webFrames.every),
+        fittedSpacing_m: transPlan.fittedM * st.webFrames.every,
         every: st.webFrames.every,
         height_m: webH,
         span_m: wing,
-        lengthEach_m: D,
-        totalLength_m: webFrameStations.length * 2 * D,
+        lengthEach_m: cargoH,
+        totalLength_m: webFrameStations.length * 2 * cargoH,
         stations: webFrameStations
       });
     }
@@ -714,9 +712,9 @@
       finishMember("wingStringers", {
         count: stringerStations.length * 2,
         placedCount: stringerStations.length * 2,
-        spacing_m: sideLongPlan.fittedM * st.wingStringers.every,
-        spacing_mm: mToMm(sideLongPlan.fittedM * st.wingStringers.every),
-        fittedSpacing_m: sideLongPlan.fittedM * st.wingStringers.every,
+        spacing_m: hullLongPlan.fittedM * st.wingStringers.every,
+        spacing_mm: mToMm(hullLongPlan.fittedM * st.wingStringers.every),
+        fittedSpacing_m: hullLongPlan.fittedM * st.wingStringers.every,
         every: st.wingStringers.every,
         height_m: wing,
         span_m: wing,
@@ -738,7 +736,7 @@
         count: ordinaryDeckLongStations.length,
         placedCount: ordinaryDeckLongStations.length,
         spacing_m: deckLongPlan.spacingM,
-        spacing_mm: st.deckLongs.spacingMm,
+        spacing_mm: longMm,
         fittedSpacing_m: deckLongPlan.fittedM,
         height_m: h,
         span_m: L,
@@ -764,9 +762,9 @@
       finishMember("deckFrames", {
         count: ordinaryDeckFrameStations.length,
         placedCount: ordinaryDeckFrameStations.length,
-        spacing_m: deckFramePlan.spacingM,
-        spacing_mm: st.deckFrames.spacingMm,
-        fittedSpacing_m: deckFramePlan.fittedM,
+        spacing_m: transPlan.spacingM,
+        spacing_mm: transMm,
+        fittedSpacing_m: transPlan.fittedM,
         height_m: h,
         span_m: B,
         lengthEach_m: B,
@@ -781,9 +779,9 @@
       finishMember("deepBeams", {
         count: deepBeamStations.length,
         placedCount: deepBeamStations.length,
-        spacing_m: deckFramePlan.fittedM * st.deepBeams.every,
-        spacing_mm: mToMm(deckFramePlan.fittedM * st.deepBeams.every),
-        fittedSpacing_m: deckFramePlan.fittedM * st.deepBeams.every,
+        spacing_m: transPlan.fittedM * st.deepBeams.every,
+        spacing_mm: mToMm(transPlan.fittedM * st.deepBeams.every),
+        fittedSpacing_m: transPlan.fittedM * st.deepBeams.every,
         every: st.deepBeams.every,
         height_m: h,
         span_m: B,
@@ -832,9 +830,9 @@
 
     const volumes = {
       cargo_m3: cargoB * cargoH * L,
-      wingPort_m3: wing * D * L,
-      wingStarboard_m3: wing * D * L,
-      doubleBottom_m3: cargoB * dbH * L,
+      wingPort_m3: wing * cargoH * L,
+      wingStarboard_m3: wing * cargoH * L,
+      doubleBottom_m3: B * dbH * L,
       prism_m3: L * B * D
     };
 
@@ -843,13 +841,17 @@
       girderHeight_mm: mToMm(dbH),
       wingSpan_mm: mToMm(wing),
       stringerWidth_mm: mToMm(wing),
-      innerHullHeight_mm: mToMm(D),
+      innerHullHeight_mm: mToMm(cargoH),
       cargoBreadth_mm: mToMm(cargoB),
       deckBeamSpan_mm: mToMm(B),
       cargoHeight_mm: mToMm(cargoH),
       ordinaryBottomWeb_mm: st.floors.heightMm,
-      ordinarySideWeb_mm: st.sideFrames.heightMm
+      ordinarySideWeb_mm: st.sideFrames.heightMm,
+      longSpacing_mm: longMm,
+      transSpacing_mm: transMm
     };
+
+    const grid = buildCargoGrid(env, transPlan, cargoLongPlan, hullLongPlan);
 
     return {
       envelope: env,
@@ -858,6 +860,7 @@
       plates: plates,
       members: membersOut,
       volumes: volumes,
+      grid: grid,
       warnings: warnings,
       heatLossReady: {
         units: { length: "m", area: "m2", volume: "m3" },
@@ -885,7 +888,13 @@
             webArea_m2: m.webArea_m2
           };
         }),
-        volumes: volumes
+        volumes: volumes,
+        grid: {
+          surfaces: grid.surfaces,
+          transSpacing_mm: grid.transSpacing_mm,
+          longSpacing_mm: grid.longSpacing_mm,
+          lineCount: grid.lineCount
+        }
       }
     };
   }
@@ -895,7 +904,7 @@
     DEFAULTS: DEFAULTS,
     clone: clone,
     fitCount: fitCount,
-    equalInside: equalInside,
+    gridStations: gridStations,
     pickEvery: pickEvery,
     build: buildCargoModel,
     defById: defById

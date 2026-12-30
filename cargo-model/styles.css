@@ -144,6 +144,7 @@ body.view-lock {
 .swatch.longitudinal { background: #2f8a4e; }
 .swatch.deep-transverse { background: #b8431d; }
 .swatch.deep-longitudinal { background: #7a4aa8; }
+.swatch.grid { background: #1c3f66; }
 
 .member-group {
   border-radius: 12px;
