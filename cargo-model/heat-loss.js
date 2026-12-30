@@ -346,6 +346,56 @@
     };
   }
 
+  function whiteCf(re) {
+    const ln = Math.log(0.06 * re);
+    return 0.455 / (ln * ln);
+  }
+
+  function lienhardLocalSt(re, pr) {
+    const half = whiteCf(re) / 2;
+    return half / (1 + 12.7 * (Math.pow(pr, 2 / 3) - 1) * Math.sqrt(half));
+  }
+
+  function bottomForcedAboveIncropera(reL, pr, props, speed, length) {
+    // Used only above the Incropera Eq. 7.38 limit. Eq. 7.38 and Cengel Eq. 7-24 are not extended.
+    if (!(pr >= 0.6)) {
+      return { ok: false, reason: "Seawater Prandtl number " + pr.toPrecision(4) + " is below 0.6. Lienhard 6th ed. Eq. 6.58 is stated for Pr ≥ 0.6, and Eq. 6.111 is stated for Pr ≥ 0.5." };
+    }
+    if (!(reL > 1e8)) {
+      return { ok: false, reason: "The Lienhard high-Reynolds bottom film was not applied because the Reynolds number is not above 10^8." };
+    }
+    const reCr = 5e5;
+    const xCr = reCr * props.nu / speed;
+    if (!(xCr > 0 && xCr < length)) {
+      return { ok: false, reason: "The laminar leading length could not be formed for the bottom outer film." };
+    }
+    // Lienhard Eq. 6.58 local laminar Nu_x = 0.332 Re_x^0.5 Pr^(1/3), Pr ≥ 0.6.
+    // Integrated from the leading edge to Re = 5×10^5, Eq. 6.65 gives Nu_avg = 0.664 Re^0.5 Pr^(1/3).
+    const nuLam = 0.664 * Math.pow(reCr, 0.5) * Math.pow(pr, 1 / 3);
+    const intLam = nuLam * props.lambda;
+    const steps = 2000;
+    const dx = (length - xCr) / steps;
+    let intTurb = 0;
+    for (let i = 0; i < steps; i += 1) {
+      const x = xCr + (i + 0.5) * dx;
+      const reX = speed * x / props.nu;
+      const st = lienhardLocalSt(reX, pr);
+      const hLocal = st * props.rho * props.cp * speed;
+      intTurb += hLocal * dx;
+    }
+    const h = (intLam + intTurb) / length;
+    if (!(h > 0)) return { ok: false, reason: "The bottom outer heat-transfer coefficient could not be formed." };
+    return {
+      ok: true,
+      nu: h * length / props.lambda,
+      h: h,
+      formula: "Eq. 6.111 St = Nux/(Rex Pr) = (Cf/2) / [1 + 12.7 (Pr^(2/3) − 1) sqrt(Cf/2)], with Eq. 6.102 Cf = 0.455 / [ln(0.06 Re_x)]^2; plate average h = (1/L) ∫ h_x dx from Eq. 6.119, laminar leading length from Eq. 6.58",
+      source: "Bottom outer surface above Re 10^8. Lienhard and Lienhard, A Heat Transfer Textbook, 6th edition, version 6.00, 19 April 2024, Phlogiston Press. Printed p. 322, Eq. 6.102: White Cf = 0.455 / [ln(0.06 Re_x)]^2, stated with 1–2% accuracy for any Re_x in a turbulent boundary layer on a flat plate. Printed p. 325, Eq. 6.111: local turbulent Reynolds–Colburn analogy, Pr ≥ 0.5, used with Eq. 6.102 to calculate the local heat-transfer coefficient. Stated for smooth walls, zero or mild pressure gradient, and uniform wall temperature or uniform heat flux. The textbook states that Eq. 6.111 agrees with data for water and for high-Pr oils. Characteristic length for the local coefficient is the distance x from the leading edge. Printed p. 334, Eq. 6.119: the average coefficient is the length integral of the local coefficient. Laminar local coefficient from printed p. 306, Eq. 6.58, Nu_x = 0.332 Re_x^0.5 Pr^(1/3), Pr ≥ 0.6. Free-stream turbulence intensity was not entered, so the transition Reynolds numbers Rel and Reu were not entered; transition is taken at Re_x = 5×10^5, the same transition used by the lower-Reynolds flat-plate method on this page. Example 6.7 evaluates water properties at the film temperature and applies Eqs. 6.102 and 6.111 to a ship hull in ocean water. Fluid is seawater. Incropera Eq. 7.38 and Cengel Eq. 7-24 were not extended past their stated Reynolds limits. Bottom roughness was not entered; the smooth-wall correlation was used. ln is the natural logarithm, as in the textbook example Cf = 0.003232 at Re_x = 2.371×10^6.",
+      page: "Lienhard and Lienhard, A Heat Transfer Textbook, 6th edition, 2024, printed pp. 306, 322, 325 and 334, Eqs. 6.58, 6.102, 6.111 and 6.119",
+      range: "Eq. 6.102: turbulent flat plate, any Re_x. Eq. 6.111: Pr ≥ 0.5. Eq. 6.58: laminar, Pr ≥ 0.6. Used only when the plate Reynolds number is above the Incropera Eq. 7.38 limit of 10^8."
+    };
+  }
+
   function filmPropsCargo(id, tFilm, tBulk, tWall, overrides) {
     const film = Cargoes.propertiesAt(id, tFilm, overrides);
     const bulk = Cargoes.propertiesAt(id, tBulk, overrides);
@@ -785,16 +835,16 @@
       const props = seawaterProps(tf, salinity);
       const length = env.L;
       const re = shipSpeed * length / props.nu;
-      const forced = flatPlateWind(re, props.pr);
+      const forced = re > 1e8 ? bottomForcedAboveIncropera(re, props.pr, props, shipSpeed, length) : flatPlateWind(re, props.pr);
       if (!forced.ok) {
         return { ok: false, reason: forced.reason + " Calculated Reynolds number " + re.toExponential(3) + " at ship speed " + shipSpeed + " m/s and cargo-region length " + length.toFixed(2) + " m. " + SHARQAWY_RANGE };
       }
       return {
         ok: true,
-        h: forced.nu * props.lambda / length,
+        h: forced.h > 0 ? forced.h : forced.nu * props.lambda / length,
         re: re,
         formula: forced.formula,
-        source: "Bottom outer surface, forced convection from ship speed through water. Pachis 2018 §3.3.3: the outer bottom is forced convection, and the relative speed is the ship speed with respect to the water. " + forced.source + " The entered value is ship speed through water, not wind speed. Flow length is the cargo-region length " + length.toFixed(2) + " m, because a distance from the bulb was not entered. " + SHARQAWY_RANGE,
+        source: "Bottom outer surface, forced convection from ship speed through water. Pachis 2018 §3.3.3: the outer bottom is forced convection, and the relative speed is the ship speed with respect to the water. " + forced.source + " The entered value is ship speed through water, not wind speed. Flow length is the cargo-region length " + length.toFixed(2) + " m, because a distance from the bulb was not entered. Seawater properties at the film temperature. " + SHARQAWY_RANGE,
         page: forced.page,
         range: forced.range,
         evalT: tf,
@@ -1151,7 +1201,7 @@
     else warnings.push("Entered wind speed " + windSpeed + " m/s is wind speed, not ship-plus-wind relative speed. Wind direction was not entered; the flow length is the cargo-region length. Air-side outer films use Cengel Eq. 7-21 below Re 5×10^5, and Incropera 7th ed. Eq. 7.38 from Re 5×10^5 through 10^8.");
     if (!Number.isFinite(shipSpeed)) warnings.push("Ship speed through water is missing. The bottom outer surface stopped. Wind speed was not used as ship speed.");
     else if (shipSpeed === 0) warnings.push("Ship speed through water was entered as 0. The bottom outer surface stopped because a still-water coefficient was not invented and no sourced still-water method was opened.");
-    else warnings.push("Entered ship speed through water " + shipSpeed + " m/s is separate from wind speed. The bottom outer surface uses forced convection from that ship speed. Flow length is the cargo-region length, because a distance from the bulb was not entered. Side seawater films remain natural convection.");
+    else warnings.push("Entered ship speed through water " + shipSpeed + " m/s is separate from wind speed. The bottom outer surface uses forced convection from that ship speed. Flow length is the cargo-region length, because a distance from the bulb was not entered. Through Re 10^8 the bottom uses Incropera Eq. 7.38. Above Re 10^8 the bottom uses Lienhard 6th ed. Eqs. 6.102 and 6.111. Eq. 7.38 was not extended past 10^8. Side seawater films remain natural convection.");
     warnings.push("If the entered seawater temperature is below the UNESCO/Millero freezing point for the entered salinity, seawater-contact surfaces stop.");
     warnings.push("Fill is limited to 98%. Ullage height is cargo height times (1 − fill). On the default cargo height 6.70 m, 98% fill gives ullage height 0.134 m.");
     warnings.push("Cargo, air, and seawater properties used in a film are evaluated at the film temperature. Garcia Rojas, Coimbra and Telis-Romero, International Journal of Food Properties 16 (2013) 1620–1629, Tables 2–5, soybean oil: dynamic viscosity 28.001 and 14.997 mPa·s and conductivity 0.154 and 0.155 W/mK at 40 and 60 °C. The user calculated Prandtl numbers 356 and 197. Soybean oil was not added to the cargo list. The finding is recorded only as a reason to keep film-temperature properties.");

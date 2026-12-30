@@ -235,6 +235,46 @@ const validCrude = crudeAt({ windSpeed: 6.5, tSea: 10, tAir: 15, tFwd: 15, tAft:
 assert(validCrude.complete === true && Number.isFinite(validCrude.totalKw), "a valid crude-oil case must show the tank total in kW");
 assert(String(validCrude.reason).indexOf("A method step is missing or a surface stopped") < 0, "the crude-oil result must not use the generic stopped sentence");
 
+const model54 = context.CargoModel.build(Object.assign({}, context.CargoModel.DEFAULTS, { L: 54 }));
+assert(Math.abs(model54.envelope.L - 54) < 1e-9, "the high-Reynolds case must use cargo-region length 54.00 m");
+const highRe = context.HeatLossEngine.calculate({
+  model: model54,
+  draft: 4.5,
+  tAir: 15,
+  tSea: 10,
+  tFwd: 15,
+  tAft: 15,
+  windSpeed: 5,
+  shipSpeed: 6.5,
+  cargoId: "crude-oil",
+  tCargo: 45,
+  fill: 0.98,
+  emissivity: 0.9,
+  salinity: 35,
+  lambdaSteel: 52,
+  coilDistanceMm: 200
+});
+const bottomHigh = highRe.surfaces.find(function (row) { return row.id === "bottom"; });
+assert(bottomHigh && bottomHigh.status === "calculated" && Number.isFinite(bottomHigh.qKw), "ship speed 6.5 m/s on a 54 m cargo region must calculate the bottom");
+assert(bottomHigh.trace && bottomHigh.trace.some(function (step) {
+  return step.re > 1e8 && String(step.formula).indexOf("Eq. 6.111") >= 0 && String(step.formula).indexOf("Eq. 6.102") >= 0 && String(step.source).indexOf("A Heat Transfer Textbook") >= 0 && String(step.range).indexOf("Pr ≥ 0.5") >= 0 && String(step.range).indexOf("any Re_x") >= 0;
+}), "the high-Reynolds bottom must cite Lienhard Eqs. 6.102 and 6.111 and their stated range");
+assert(bottomHigh.trace && !bottomHigh.trace.some(function (step) {
+  return String(step.formula).indexOf("0.037") >= 0;
+}), "Incropera Eq. 7.38 must not be used for the bottom above Re 10^8");
+assert(highRe.complete === true && Number.isFinite(highRe.totalKw), "the 6.5 m/s, 54 m case must show a tank total");
+const exampleStill = crudeAt({ windSpeed: 5, shipSpeed: 1.5 });
+const exampleBottom = exampleStill.surfaces.find(function (row) { return row.id === "bottom"; });
+assert(exampleStill.complete === true, "the provisional ship speed 1.5 m/s must still calculate");
+assert(exampleBottom && exampleBottom.trace && exampleBottom.trace.some(function (step) { return step.re <= 1e8 && String(step.formula).indexOf("0.037") >= 0; }), "the 1.5 m/s example must stay on Incropera Eq. 7.38");
+const extended = bottomHigh.trace.some(function (step) {
+  return step.re > 1e8 && (String(step.formula).indexOf("0.037") >= 0 || String(step.range).indexOf("Re_L ≤ 10^8") >= 0);
+});
+assert(!extended, "a Reynolds number above a stated range must not be calculated by extending that range");
+const bottomHighRe = bottomHigh.trace.find(function (step) { return step.re > 1e8; });
+assert(bottomHighRe && bottomHighRe.re > 1e8 && String(bottomHighRe.propsText).indexOf("Pr ") >= 0, "the 6.5 m/s, 54 m bottom must calculate above Re 10^8 and must show the seawater Prandtl number");
+assert(bottomHighRe && /Pr 9\./.test(String(bottomHighRe.propsText)), "the calculated seawater Prandtl number must be about 9");
+
 const molassesBare = context.HeatLossEngine.calculate({
   model: model, draft: 4.5, tAir: 15, tSea: 10, tFwd: 15, tAft: 15, windSpeed: 1,
   cargoId: "molasses", tCargo: 37, fill: 0.98, emissivity: 0.9, salinity: 35, lambdaSteel: 52, coilDistanceMm: 200
