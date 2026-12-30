@@ -6,10 +6,24 @@
     inner: 0xc4a574,
     structure: 0x3d5a73,
     deep: 0xb85c38,
+    transverse: 0x1f5f9a,
+    longitudinal: 0x2f8a4e,
+    deepTransverse: 0xb8431d,
+    deepLongitudinal: 0x7a4aa8,
     cargo: 0xd7a441,
     wing: 0x3d7ea6,
     db: 0x2f6f8f
   };
+
+  function memberColor(solid) {
+    if (solid.role === "outer") return COLORS.outer;
+    if (solid.role === "inner") return COLORS.inner;
+    if (solid.role === "deep" && solid.kind === "longitudinal") return COLORS.deepLongitudinal;
+    if (solid.role === "deep") return COLORS.deepTransverse;
+    if (solid.kind === "longitudinal") return COLORS.longitudinal;
+    if (solid.kind === "transverse") return COLORS.transverse;
+    return COLORS.structure;
+  }
 
   function CargoViewer(canvas) {
     this.canvas = canvas;
@@ -173,7 +187,7 @@
       const geometry = new THREE.BoxGeometry(solid.sx, solid.sy, solid.sz);
       const transparent = solid.role === "outer" || solid.role === "inner";
       const material = new THREE.MeshLambertMaterial({
-        color: COLORS[solid.role] || COLORS.structure,
+        color: memberColor(solid),
         transparent: transparent,
         opacity: solid.role === "outer" ? 0.22 : solid.role === "inner" ? 0.2 : 1,
         side: THREE.DoubleSide,
@@ -182,6 +196,7 @@
       const mesh = new THREE.Mesh(geometry, material);
       mesh.position.set(solid.x, solid.y, solid.z);
       mesh.userData.role = solid.role;
+      mesh.userData.kind = solid.kind;
       mesh.userData.group = solid.group;
       mesh.userData.region = solid.region;
       mesh.userData.band = solid.band;

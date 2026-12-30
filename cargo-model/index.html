@@ -11,7 +11,7 @@
       <div>
         <p class="eyebrow">Yapısal model · ısı kaybı hazırlığı</p>
         <h1>Çift cidarlı tanker kargo bölgesi</h1>
-        <p class="lead">Prizmatik yarı gemi modeli, merkez hattına göre aynalanır. Tüm ölçüler geçicidir ve düzenlenebilir. Bu adımda ısı kaybı hesabı yoktur.</p>
+        <p class="lead">Prizmatik yarı gemi modeli, merkez hattına göre aynalanır. Ana boyutlar metre, yapı elemanları milimetredir. Bu adımda ısı kaybı hesabı yoktur.</p>
       </div>
     </header>
 
@@ -43,14 +43,20 @@
           <label class="check"><input id="visInner" type="checkbox" checked /> İç cidar ve iç dip</label>
           <label class="check"><input id="visStructure" type="checkbox" checked /> İç yapı</label>
           <label class="check"><input id="visVolumes" type="checkbox" /> Tank hacimleri</label>
-          <p class="hint">Döndürmek için sürükleyin, yakınlaştırmak için tekerlek veya iki parmak kullanın. 3B görünüm üzerinde kaydırma sayfayı kaydırmaz. İç yapıyı görmek için dış kaplamayı gizleyin. Bölge süzgeci seçilen bölmenin kaplama ve yapısını bırakır; dış kaplama gizleme bu süzgeçle birlikte çalışır.</p>
+          <p class="hint">Döndürmek için sürükleyin, yakınlaştırmak için tekerlek veya iki parmak kullanın. 3B görünüm üzerinde kaydırma sayfayı kaydırmaz. İç yapıyı görmek için dış kaplamayı gizleyin. Bölge süzgeci seçilen bölmenin kaplama, yapı ve ilgili veri girişlerini bırakır; dış kaplama gizleme bu süzgeçle birlikte çalışır.</p>
           <button type="button" id="btnHideOuter" class="btn">Dış kaplamayı gizle</button>
           <button type="button" id="btnReset" class="btn">Varsayılanlara dön</button>
           <button type="button" id="btnExport" class="btn secondary">Model verisini indir</button>
         </section>
         <section>
           <h2>Elemanlar</h2>
-          <p class="hint">Her eleman kapatılabilir. Aralık, kalınlık ve yükseklik düzenlenebilir. Adet, verilen aralık ve yüzey boyundan hesaplanır; eşit dağıtılır ve salt okunur gösterilir. Aralık ve kalınlık metre cinsindendir.</p>
+          <p class="hint">Her eleman kapatılabilir. Adi eleman aralığı milimetredir. Derin eleman, her N adi elemanda bir yerleşir; adet salt okunurdur. Tank açıklığı veya tank yüksekliği olan ölçüler geometriden türetilir ve düzenlenemez. Derin eleman istasyonunda aynı ailedeki adi eleman yoktur.</p>
+          <ul class="legend">
+            <li><span class="swatch transverse"></span> Enine eleman</li>
+            <li><span class="swatch longitudinal"></span> Boyuna eleman</li>
+            <li><span class="swatch deep-transverse"></span> Derin enine</li>
+            <li><span class="swatch deep-longitudinal"></span> Derin boyuna</li>
+          </ul>
           <div id="memberFields"></div>
         </section>
         <section>
