@@ -31,6 +31,13 @@ assert(html.indexOf('value="0.90"') >= 0, "emissivity field must be prefilled");
 assert(html.indexOf('id="coilDistanceMm"') >= 0 && html.indexOf('value="200"') >= 0, "coil distance must default to 200 mm");
 assert(html.indexOf("BS 5422") >= 0, "emissivity source must be shown");
 assert(html.indexOf("lang=\"en\"") >= 0, "heat-loss page must be English");
+assert(html.indexOf("Geometry comes from the cargo-model page") < 0, "the geometry lead sentence must be removed");
+assert(html.indexOf("A method step is missing or a surface stopped") < 0, "the generic stopped sentence must not remain on the page");
+const geometryHtml = fs.readFileSync(path.join(dir, "index.html"), "utf8");
+assert(geometryHtml.indexOf('class="page-nav"') >= 0 && geometryHtml.indexOf(">Geometry<") >= 0 && geometryHtml.indexOf(">Heat loss<") >= 0, "geometry page must keep the Geometry and Heat loss selection");
+assert(html.indexOf('class="page-nav"') >= 0 && html.indexOf(">Geometry<") >= 0 && html.indexOf(">Heat loss<") >= 0, "heat-loss page must keep the Geometry and Heat loss selection");
+const css = fs.readFileSync(path.join(dir, "styles.css"), "utf8");
+assert(css.indexOf("align-items: flex-start") >= 0 && css.indexOf("align-self: flex-start") >= 0, "page selection must stay on the left");
 
 assert(html.indexOf('id="tFwd"') >= 0 && html.indexOf('id="tAft"') >= 0, "compartment air temperatures must be inputs");
 assert(html.indexOf('id="windSpeed"') >= 0, "wind speed must be an input");
@@ -85,6 +92,8 @@ const tallow = context.HeatLossEngine.calculate({
 assert(tallow.complete === false, "tallow must stay blocked while Newtonian viscosity is missing");
 assert(tallow.totalKw == null, "a blocked cargo must not invent a tank total");
 assert(tallow.missing.join(" ").indexOf("viscosity") >= 0, "tallow must name the missing viscosity");
+assert(String(tallow.reason).indexOf("viscosity") >= 0, "a cargo that cannot be calculated must write the actual stop reason");
+assert(String(tallow.reason).indexOf("A method step is missing or a surface stopped") < 0, "a blocked cargo must not use the generic stopped sentence");
 
 const glycerol = context.HeatLossEngine.calculate({
   model: model,
@@ -156,6 +165,44 @@ const seaCold = crudeAt({ tSea: 0 });
 const wetCold = seaCold.surfaces.find(function (row) { return row.id === "port-wet"; });
 assert(wetCold && wetCold.status === "stopped" && String(wetCold.reason).indexOf("0 < temperature < 180") >= 0, "sea temperature 0 °C must stop and show the Sharqawy range");
 
+const frozen = crudeAt({ tSea: -5, windSpeed: 6.5 });
+const wetFrozen = frozen.surfaces.find(function (row) { return row.id === "port-wet"; });
+const bottomFrozen = frozen.surfaces.find(function (row) { return row.id === "bottom"; });
+assert(wetFrozen && wetFrozen.status === "stopped" && String(wetFrozen.reason).indexOf("below the freezing point") >= 0, "seawater at −5 °C must stop because the sea is below the freezing point");
+assert(String(wetFrozen.reason).indexOf("-1.92") >= 0 || String(wetFrozen.reason).indexOf("−1.92") >= 0, "the freezing stop must show the sourced freezing point");
+assert(String(wetFrozen.reason).indexOf("tf =") >= 0 && String(wetFrozen.reason).indexOf("Unesco") >= 0, "the freezing stop must show the UNESCO formula and source");
+assert(bottomFrozen && bottomFrozen.status === "stopped" && String(bottomFrozen.reason).indexOf("freezing point") >= 0, "bottom seawater contact must stop when the sea is below freezing");
+assert(frozen.complete === false && String(frozen.reason).indexOf("below the freezing point") >= 0, "a below-freezing sea must name the freezing stop");
+assert(String(frozen.reason).indexOf("A method step is missing or a surface stopped") < 0, "the incomplete reason must not be the generic stopped sentence");
+
+const wind65 = crudeAt({ windSpeed: 6.5 });
+const dry65 = wind65.surfaces.find(function (row) { return row.id === "port-dry"; });
+assert(dry65 && dry65.status === "calculated" && dry65.qKw > 0, "wind 6.5 m/s on the default length must calculate the air-side surface");
+assert(dry65.trace && dry65.trace.some(function (step) {
+  return String(step.source).indexOf("Eq. 7.38") >= 0 && String(step.range).indexOf("10^8") >= 0;
+}), "the wind correlation must show Incropera Eq. 7.38 and the range through 10^8");
+assert(dry65.trace && dry65.trace.some(function (step) { return step.re > 1e7; }), "wind 6.5 m/s must produce a Reynolds number above the Cengel 10^7 limit");
+
+const validCrude = crudeAt({ windSpeed: 6.5, tSea: 10, tAir: 15, tFwd: 15, tAft: 15 });
+["port-wet", "starboard-wet", "port-dry", "starboard-dry", "forward", "aft"].forEach(function (id) {
+  const row = validCrude.surfaces.find(function (item) { return item.id === id; });
+  assert(row && row.status === "calculated" && Number.isFinite(row.qKw), id + " must report kW on a valid crude-oil case");
+});
+validCrude.surfaces.forEach(function (row) {
+  if (row.status === "calculated") assert(Number.isFinite(row.qKw), row.id + " calculated surface must show kW");
+  if (row.status === "stopped") {
+    assert(row.reason && String(row.reason).length > 20, row.id + " stopped surface must show its actual reason");
+    assert(String(row.reason).indexOf("A method step is missing or a surface stopped") < 0, row.id + " must not use the generic stopped sentence");
+  }
+});
+assert(String(validCrude.reason).indexOf("A method step is missing or a surface stopped") < 0, "the incomplete crude-oil result must not use the generic stopped sentence");
+if (!validCrude.complete) {
+  assert(validCrude.reason && validCrude.reason.length > 20, "an incomplete crude-oil result must name the remaining stop");
+  assert(validCrude.surfaces.some(function (row) { return row.status === "stopped" && String(validCrude.reason).indexOf(row.label) >= 0; }), "the incomplete reason must name a stopped surface");
+} else {
+  assert(Number.isFinite(validCrude.totalKw), "a complete crude-oil case must show the tank total in kW");
+}
+
 const molassesBare = context.HeatLossEngine.calculate({
   model: model, draft: 4.5, tAir: 15, tSea: 10, tFwd: 15, tAft: 15, windSpeed: 1,
   cargoId: "molasses", tCargo: 37, fill: 1, emissivity: 0.9, salinity: 35, lambdaSteel: 52, coilDistanceMm: 200
@@ -212,5 +259,9 @@ console.log("draft 6.5 wet/dry m", areasHigh.liquidSplit.wet, areasHigh.liquidSp
 console.log("crude complete", crude.complete, "partialKw", crude.partialKw);
 crude.surfaces.forEach(function (row) {
   console.log(row.id, row.status, row.qKw, row.reason || "");
+});
+console.log("valid crude wind 6.5 complete", validCrude.complete, "totalKw", validCrude.totalKw, "partialKw", validCrude.partialKw);
+validCrude.surfaces.forEach(function (row) {
+  console.log("valid", row.id, row.status, row.qKw, row.reason ? String(row.reason).slice(0, 180) : "");
 });
 console.log("glycerol side", glycerolSide.qKw);

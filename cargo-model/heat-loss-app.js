@@ -155,12 +155,24 @@
 
     if (!result.surfaces.length) {
       status.classList.remove("hidden");
-      status.textContent = result.reason || "The calculation stopped.";
+      const cargoWhy = result.reason
+        || ((result.missing && result.missing.length) ? ("Missing input or property: " + result.missing.join(", ") + ".") : "The cargo calculation stopped.");
+      status.textContent = cargoWhy;
       total.textContent = "No tank total is given. A missing property was not invented.";
       table.innerHTML = "";
     } else {
       status.classList.toggle("hidden", !!result.complete);
-      status.textContent = result.complete ? "" : (result.reason || "Some surfaces stopped.");
+      if (result.complete) status.textContent = "";
+      else {
+        const stoppedNotes = result.surfaces.filter(function (row) {
+          return row.status === "stopped";
+        }).map(function (row) {
+          return row.label + ": " + (row.reason || "stopped");
+        });
+        status.textContent = stoppedNotes.length
+          ? stoppedNotes.join("\n")
+          : (result.reason || "Some surfaces stopped. Calculated surfaces are listed with their kW.");
+      }
       if (result.complete) total.textContent = "Tank total: " + fmt(result.totalKw, 2) + " kW";
       else total.textContent = "No verified tank total. The partial sum of calculated surfaces is " + fmt(result.partialKw, 2) + " kW; stopped surfaces are not included.";
       table.innerHTML = "<thead><tr><th>Surface</th><th>Area m²</th><th>kW</th><th>Status</th></tr></thead><tbody>"

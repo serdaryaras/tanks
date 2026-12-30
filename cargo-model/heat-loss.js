@@ -92,17 +92,46 @@
     return { ok: true, nu: nu, source: "Churchill and Chu 1975; Incropera Eq. 9.26, stated for all Ra" };
   }
 
+  const HORIZONTAL_RANGES_CHECKED = "Ranges checked and not used outside their stated limits: Cengel, Heat and Mass Transfer, Table 9-1, Eqs. 9-22 to 9-24, L = A/p: hot-up or cold-down Nu = 0.54 Ra^1/4 for 10^4–10^7 and Nu = 0.15 Ra^1/3 for 10^7–10^11; hot-down or cold-up Nu = 0.27 Ra^1/4 for 10^5–10^11. Incropera, Fundamentals of Heat and Mass Transfer, 7th ed., printed p. 610, Eqs. 9.30 and 9.31: 10^4 < Ra_L < 10^7 and 10^7 < Ra_L < 10^11; Eq. 9.32 Nu = 0.52 Ra_L^1/5 for 10^4 < Ra_L < 10^9. Lienhard, A Heat Transfer Textbook, 6th ed., §8.4: Raithby and Hollands Eq. 8.35 consistent with data up to Ra_L = 2×10^11, and the text says it probably goes higher, which is not a stated range; Fujii and Imura Eq. 8.38 for 10^6 ≤ Ra_L < 10^9 and, for nearly horizontal plates, through Ra_L < 10^11. Holman, Heat Transfer, Table 7-1: upper surface of a heated plate 2×10^4–8×10^5 and 10^6–10^11; lower surface of a heated plate 10^5–10^11. Jaffer, Thermo 3 (2023) 148–175, compared with data spanning Ra < 10^12. No opened source stated a horizontal-plate range covering this Rayleigh number, so no coefficient was applied.";
+
   function horizontalExternal(ra, hotUpperOrColdLower) {
-    // Incropera / Cengel Table 9-1, McAdams horizontal plate, L = A/P, film temperature.
-    // Upper surface of a hot plate or lower surface of a cold plate: 10^4–10^7 and 10^7–10^11.
-    // Lower surface of a hot plate or upper surface of a cold plate: 10^5–10^10 in Incropera Table 9.2.
+    // Cengel Table 9-1 and Incropera 7th ed. Eqs. 9.30–9.32, L = A/P, film temperature.
+    // Hot-up / cold-down uses the McAdams forms inside the Cengel ranges.
+    // Hot-down / cold-up uses Cengel Eq. 9-24, whose stated range is 10^5–10^11.
     if (hotUpperOrColdLower) {
-      if (ra >= 1e4 && ra < 1e7) return { ok: true, nu: 0.54 * Math.pow(ra, 0.25), source: "McAdams / Incropera, Nu = 0.54 Ra^1/4, 10^4 ≤ Ra < 10^7, L = A/P" };
-      if (ra >= 1e7 && ra <= 1e11) return { ok: true, nu: 0.15 * Math.pow(ra, 1 / 3), source: "McAdams / Incropera, Nu = 0.15 Ra^1/3, 10^7 ≤ Ra ≤ 10^11, L = A/P" };
-      return { ok: false, reason: "Horizontal-plate Rayleigh number " + ra.toExponential(3) + " is outside the sourced range 10^4 to 10^11 for a hot surface facing up or a cold surface facing down. No sourced correlation covering this Rayleigh number was applied." };
+      if (ra >= 1e4 && ra < 1e7) {
+        return {
+          ok: true,
+          nu: 0.54 * Math.pow(ra, 0.25),
+          formula: "Nu = 0.54 Ra^1/4",
+          source: "Cengel, Heat and Mass Transfer, Table 9-1, Eq. 9-22, upper surface of a hot plate or lower surface of a cold plate, 10^4–10^7, L = A/p. Same form as Incropera 7th ed. Eq. 9.30.",
+          page: "Cengel Table 9-1, Eq. 9-22",
+          range: "10^4 ≤ Ra ≤ 10^7"
+        };
+      }
+      if (ra >= 1e7 && ra <= 1e11) {
+        return {
+          ok: true,
+          nu: 0.15 * Math.pow(ra, 1 / 3),
+          formula: "Nu = 0.15 Ra^1/3",
+          source: "Cengel, Heat and Mass Transfer, Table 9-1, Eq. 9-23, upper surface of a hot plate or lower surface of a cold plate, 10^7–10^11, L = A/p. Same form as Incropera 7th ed. Eq. 9.31.",
+          page: "Cengel Table 9-1, Eq. 9-23",
+          range: "10^7 ≤ Ra ≤ 10^11"
+        };
+      }
+      return { ok: false, reason: "Horizontal-plate Rayleigh number " + ra.toExponential(3) + " is outside the sourced hot-up / cold-down ranges. " + HORIZONTAL_RANGES_CHECKED };
     }
-    if (ra >= 1e5 && ra <= 1e10) return { ok: true, nu: 0.27 * Math.pow(ra, 0.25), source: "McAdams / Incropera, Nu = 0.27 Ra^1/4, 10^5 ≤ Ra ≤ 10^10, L = A/P" };
-    return { ok: false, reason: "Horizontal-plate Rayleigh number " + ra.toExponential(3) + " is outside the sourced range 10^5 to 10^10 for a hot surface facing down or a cold surface facing up. No sourced correlation covering this Rayleigh number was applied." };
+    if (ra >= 1e5 && ra <= 1e11) {
+      return {
+        ok: true,
+        nu: 0.27 * Math.pow(ra, 0.25),
+        formula: "Nu = 0.27 Ra^1/4",
+        source: "Cengel, Heat and Mass Transfer, Table 9-1, Eq. 9-24, lower surface of a hot plate or upper surface of a cold plate, 10^5–10^11, L = A/p.",
+        page: "Cengel Table 9-1, Eq. 9-24",
+        range: "10^5 ≤ Ra ≤ 10^11"
+      };
+    }
+    return { ok: false, reason: "Horizontal-plate Rayleigh number " + ra.toExponential(3) + " is outside the sourced hot-down / cold-up ranges. " + HORIZONTAL_RANGES_CHECKED };
   }
 
   function cavityVertical(ra, pr, aspectHB) {
@@ -193,6 +222,28 @@
 
   const SHARQAWY_RANGE = "Sharqawy, Lienhard and Zubair, Desalination and Water Treatment 16 (2010) 354–380. Density Eq. (8): 0 < t < 180 °C and 0 < S < 0.16 kg/kg. Specific heat Eq. (9): 273.15 < T < 453.15 K and 0 < S < 180 g/kg. Thermal conductivity Eq. (13): 0 < t < 180 °C and 0 < S < 160 g/kg. Viscosity Eq. (22): 0 < t < 180 °C and 0 < S < 0.15 kg/kg. The calculation uses the intersection of the equations actually evaluated: 0 < temperature < 180 °C and 0 < salinity < 150 g/kg.";
 
+  const UNESCO_FREEZE = "Fofonoff and Millard, Algorithms for computation of fundamental properties of seawater, Unesco Technical Papers in Marine Science 44 (1983), section 5, printed pp. 29–30. Formula proposed by Millero (Millero and Leung, 1976) from measurements by Doherty and Kester (1974), adopted by JPOTS (Unesco Report No. 28, 1978, Annex 6): tf = a0 S + a1 S^(3/2) + a2 S^2 + b p, with a0 = −0.0575, a1 = 1.710523×10^−3, a2 = −2.154996×10^−4, b = −7.53×10^−4. S is practical salinity and p is pressure in decibars. Surface pressure p = 0 was used. The formula is valid for practical salinity 4–40 at atmospheric pressure. The UNESCO table gives tf = −1.922 °C at S = 35 and p = 0. The entered salinity in g/kg is used as that practical-salinity argument.";
+
+  function seawaterFreezingC(salinity) {
+    const s = Number(salinity);
+    return -0.0575 * s + 1.710523e-3 * Math.pow(s, 1.5) - 2.154996e-4 * s * s;
+  }
+
+  function freezingStop(tSea, salinity) {
+    if (!Number.isFinite(tSea) || !Number.isFinite(salinity)) return null;
+    if (!(salinity >= 4 && salinity <= 40)) {
+      if (tSea <= 0) {
+        return "Entered seawater temperature " + tSea + " °C is at or below 0 °C, and salinity " + salinity + " g/kg is outside the UNESCO freezing-point range 4–40. A freezing point was not invented, ice thickness was not invented, and liquid-seawater properties were not applied. " + UNESCO_FREEZE;
+      }
+      return null;
+    }
+    const tf = seawaterFreezingC(salinity);
+    if (tSea < tf) {
+      return "The sea is below the freezing point. Entered seawater temperature " + tSea + " °C is below the sourced freezing point " + tf.toFixed(3) + " °C at salinity " + salinity + " g/kg. Liquid-seawater properties were not applied. Ice thickness and ice conductivity were not invented. Formula: tf = −0.0575 S + 1.710523×10^−3 S^(3/2) − 2.154996×10^−4 S^2, with p = 0. Source: " + UNESCO_FREEZE;
+    }
+    return null;
+  }
+
   function sharqawyStop(tSea, salinity, tFilm) {
     if (!Number.isFinite(tSea) || !(tSea > 0 && tSea < 180)) {
       return "Entered seawater temperature " + tSea + " °C is outside the cited Sharqawy range. " + SHARQAWY_RANGE;
@@ -208,7 +259,7 @@
 
   function flatPlateWind(re, pr) {
     if (!(pr > 0.6)) {
-      return { ok: false, reason: "Air Prandtl number " + pr.toPrecision(4) + " is not above 0.60. Cengel Chapter 7 Eq. 7-19 states the laminar flat-plate relation for Pr > 0.60. Eqs. 7-22 and 7-24 state 0.6 ≤ Pr ≤ 60." };
+      return { ok: false, reason: "Air Prandtl number " + pr.toPrecision(4) + " is not above 0.60. Cengel Chapter 7 Eq. 7-19 states the laminar flat-plate relation for Pr > 0.60. Incropera 7th ed. Eq. 7.38 states 0.6 ≤ Pr ≤ 60." };
     }
     if (re > 0 && re < 5e5) {
       return {
@@ -220,19 +271,19 @@
         range: "Re_L < 5×10^5 and Pr > 0.60"
       };
     }
-    if (re >= 5e5 && re <= 1e7 && pr >= 0.6 && pr <= 60) {
+    if (re >= 5e5 && re <= 1e8 && pr >= 0.6 && pr <= 60) {
       return {
         ok: true,
         nu: (0.037 * Math.pow(re, 0.8) - 871) * Math.pow(pr, 1 / 3),
         formula: "Nu = (0.037 Re_L^0.8 − 871) Pr^(1/3)",
-        source: "Cengel, Heat and Mass Transfer: A Practical Approach, Chapter 7, printed p. 374, Eq. 7-24, combined laminar and turbulent flat plate, critical Reynolds number 5×10^5, 0.6 ≤ Pr ≤ 60 and 5×10^5 ≤ Re_L ≤ 10^7. Properties at the film temperature, printed p. 371. Radiation is not included in this convection coefficient.",
-        page: "Cengel Chapter 7, printed p. 374, Eq. 7-24",
-        range: "5×10^5 ≤ Re_L ≤ 10^7 and 0.6 ≤ Pr ≤ 60"
+        source: "Incropera, Fundamentals of Heat and Mass Transfer, 7th edition, printed pp. 444–445, Eq. 7.38, mixed laminar and turbulent flat plate. For transition Reynolds number 5×10^5 the constant A is 871. Stated range 0.6 ≤ Pr ≤ 60 and Re_x,c ≤ Re_L ≤ 10^8. Properties at the film temperature, Eq. 7.2. Cengel Eq. 7-24 has the same formula but states an upper Reynolds number of 10^7; that Cengel limit was not extended. Radiation is not included in this convection coefficient.",
+        page: "Incropera 7th edition, printed pp. 444–445, Eq. 7.38",
+        range: "5×10^5 ≤ Re_L ≤ 10^8 and 0.6 ≤ Pr ≤ 60"
       };
     }
     return {
       ok: false,
-      reason: "Flat-plate Reynolds number " + re.toExponential(3) + " and Prandtl number " + pr.toPrecision(4) + " are outside the sourced Cengel ranges: Eq. 7-21 for Re_L < 5×10^5, and Eq. 7-24 for 5×10^5 ≤ Re_L ≤ 10^7 and 0.6 ≤ Pr ≤ 60. No coefficient was extended past the stated range."
+      reason: "Flat-plate Reynolds number " + re.toExponential(3) + " and Prandtl number " + pr.toPrecision(4) + " are outside the sourced ranges: Cengel Eq. 7-21 for Re_L < 5×10^5, and Incropera 7th ed. Eq. 7.38 for 5×10^5 ≤ Re_L ≤ 10^8 and 0.6 ≤ Pr ≤ 60. No coefficient was extended past the stated range."
     };
   }
 
@@ -253,6 +304,8 @@
     if (Math.abs(tWall - tAmb) < 1e-9) return { ok: true, h: 0, source: "equal temperature", formula: "equal temperature", evalT: tAmb, propsText: "" };
     const tf = 0.5 * (tWall + tAmb);
     if (kind === "sea") {
+      const frozen = freezingStop(tAmb, salinity);
+      if (frozen) return { ok: false, reason: frozen };
       const stop = sharqawyStop(tAmb, salinity, tf);
       if (stop) return { ok: false, reason: stop };
     }
@@ -300,9 +353,10 @@
       ok: true,
       h: corr.nu * props.lambda / L,
       ra: ra,
-      formula: corr.source,
-      source: corr.source + still + (kind === "sea" ? " " + SHARQAWY_RANGE : " Air properties from the Engineering ToolBox dry-air table."),
-      page: corr.source,
+      formula: corr.formula || corr.source,
+      source: (corr.source || "") + still + (kind === "sea" ? " " + SHARQAWY_RANGE : " Air properties from the Engineering ToolBox dry-air table."),
+      page: corr.page || corr.source,
+      range: corr.range || "",
       evalT: tf,
       propsText: propsText
     };
@@ -594,15 +648,16 @@
       // Deck underside is a cold surface facing down, so the cargo sees the lower surface of a cold plate.
       const corr = horizontalExternal(ra, true);
       if (!corr.ok) {
-        return { ok: false, reason: "Deck cargo-side horizontal liquid film: " + corr.reason + " Calculated Rayleigh number " + ra.toExponential(3) + ". McAdams horizontal-plate correlations were opened, but their stated Rayleigh range does not cover this deck condition. TNO 86 M also notes that tank horizontal walls impede free end flow." };
+        return { ok: false, reason: "Deck cargo-side horizontal liquid film: " + corr.reason + " Calculated Rayleigh number " + ra.toExponential(3) + ". TNO 86 M also notes that tank horizontal walls impede free end flow." };
       }
       return {
         ok: true,
         h: corr.nu * packed.film.lambda / length,
         ra: ra,
-        formula: corr.source,
+        formula: corr.formula,
         source: corr.source + ". TNO 86 M notes that tank horizontal walls impede free end flow, so this external-plate correlation is an approximation.",
-        page: corr.source,
+        page: corr.page,
+        range: corr.range,
         evalT: tFilm,
         propsText: propLine(packed.film, tFilm, "Cargo film properties") + ". " + (packed.film.source || "")
       };
@@ -862,14 +917,15 @@
     if (phase) warnings.push(phase.finding);
     if (!Number.isFinite(windSpeed)) warnings.push("Wind speed is missing. Air-side outer films were not calculated as still air.");
     else if (windSpeed === 0) warnings.push("Wind speed was entered as 0 m/s. Air-side outer films use still-air natural convection. The entered value is wind speed, not ship-plus-wind relative speed.");
-    else warnings.push("Entered wind speed " + windSpeed + " m/s is wind speed, not ship-plus-wind relative speed. Ship speed was not entered. Air-side outer films use the Cengel flat-plate forced-convection correlation only inside its stated Reynolds and Prandtl range.");
-    warnings.push("Seawater-side outer films remain natural convection. Ship speed was not entered, so a seawater forced-convection speed was not invented.");
+    else warnings.push("Entered wind speed " + windSpeed + " m/s is wind speed, not ship-plus-wind relative speed. Ship speed was not entered. Wind direction was not entered; the flow length is the cargo-region length. Air-side outer films use Cengel Eq. 7-21 below Re 5×10^5, and Incropera 7th ed. Eq. 7.38 from Re 5×10^5 through 10^8.");
+    warnings.push("Seawater-side outer films remain natural convection. Ship speed was not entered, so a seawater forced-convection speed was not invented. If the entered seawater temperature is below the UNESCO/Millero freezing point for the entered salinity, seawater-contact surfaces stop.");
     warnings.push("Cargo, air, and seawater properties used in a film are evaluated at the film temperature. Garcia Rojas, Coimbra and Telis-Romero, International Journal of Food Properties 16 (2013) 1620–1629, Tables 2–5, soybean oil: dynamic viscosity 28.001 and 14.997 mPa·s and conductivity 0.154 and 0.155 W/mK at 40 and 60 °C. The user calculated Prandtl numbers 356 and 197. Soybean oil was not added to the cargo list. The finding is recorded only as a reason to keep film-temperature properties.");
     warnings.push("Wing tanks and the double bottom are empty.");
     warnings.push("Coil-to-bottom distance " + coilDistanceMm + " mm. Stagnant layer " + (stagnantM * 1000).toFixed(1) + " mm, taken as 3/4 of that distance (TNO 86 M printed p. 9).");
     warnings.push("Steel conductivity is the provisional editable default 52 W/mK (Pachis 2018 p. 38).");
     warnings.push("The cargo tank interior has no members, so no cargo-side fin effect was applied. Ordinary members in the wing tanks and double bottom were not given a separate fin multiplier. A shape factor and a fin model were not both added for the same contribution.");
     warnings.push("Painted-steel emissivity default 0.90 is from the BS 5422:2009 table reproduced by Rockwool: steel, black painted, 0.90. The same table gives paint, other colours 0.90, paint white 0.85, and paint black 0.95.");
+    const stopped = surfaces.filter(function (row) { return row.status === "stopped"; });
     if (!allOk) warnings.push("Some surfaces stopped, so a verified tank total is not given.");
 
     return {
@@ -888,7 +944,9 @@
       warnings: warnings,
       phaseFinding: phase ? phase.finding : "",
       missing: [],
-      reason: allOk ? "" : "A method step is missing or a surface stopped."
+      reason: allOk ? "" : stopped.map(function (row) {
+        return row.label + ": " + (row.reason || "stopped");
+      }).join(" ")
     };
   }
 

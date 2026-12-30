@@ -8,15 +8,14 @@
   </head>
   <body>
     <header class="top">
-      <div>
-        <p class="eyebrow">Heat-loss calculation</p>
-        <h1>Cargo tank heat loss</h1>
-        <p class="lead">Geometry comes from the cargo-model page. Draft, air temperature, sea temperature, wind speed, and the forward and aft compartment air temperatures are entered on this page. Draft splits each surface into seawater contact and air contact. Results are in kW.</p>
-      </div>
       <nav class="page-nav">
         <a href="index.html">Geometry</a>
         <a href="isi-kaybi.html" aria-current="page">Heat loss</a>
       </nav>
+      <div>
+        <p class="eyebrow">Heat-loss calculation</p>
+        <h1>Cargo tank heat loss</h1>
+      </div>
     </header>
 
     <div class="layout heat-layout">
@@ -108,7 +107,7 @@
               <input id="salinity" type="number" step="0.1" min="0.1" max="149.9" value="35" />
             </label>
           </div>
-          <p class="provisional" id="emissivitySource">Emissivity 0.90: BS 5422:2009 surface-emissivity table, as reproduced in Rockwool, The thickness of Rockwool insulation, “Steel, black painted”. The same table gives paint of other colours 0.90, white paint 0.85, and black paint 0.95. Unpainted-steel 0.2 from Pachis is not used. Steel λ = 52 W/mK is the Pachis 2018 p. 38 value and is a provisional default. Salinity 35 g/kg is a provisional default. Seawater properties use Sharqawy, Lienhard and Zubair 2010. The equations used here are applied only for 0 &lt; temperature &lt; 180 °C and 0 &lt; salinity &lt; 150 g/kg.</p>
+          <p class="provisional" id="emissivitySource">Emissivity 0.90: BS 5422:2009 surface-emissivity table, as reproduced in Rockwool, The thickness of Rockwool insulation, “Steel, black painted”. The same table gives paint of other colours 0.90, white paint 0.85, and black paint 0.95. Unpainted-steel 0.2 from Pachis is not used. Steel λ = 52 W/mK is the Pachis 2018 p. 38 value and is a provisional default. Salinity 35 g/kg is a provisional default. Seawater properties use Sharqawy, Lienhard and Zubair 2010. The equations used here are applied only for 0 &lt; temperature &lt; 180 °C and 0 &lt; salinity &lt; 150 g/kg. If the entered seawater temperature is below the UNESCO/Millero freezing point, seawater-contact surfaces stop. At salinity 35 the UNESCO table freezing point is −1.922 °C.</p>
           <div class="btn-row">
             <button type="button" id="btnCalc" class="btn">Calculate</button>
           </div>

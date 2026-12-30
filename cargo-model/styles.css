@@ -28,15 +28,16 @@ html, body {
 .top {
   padding: 18px 20px 8px;
   display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  align-items: flex-end;
-  flex-wrap: wrap;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 12px;
+  align-items: flex-start;
 }
 
 .page-nav {
   display: flex;
   gap: 8px;
+  align-self: flex-start;
 }
 
 .page-nav a {
@@ -363,6 +364,8 @@ body.view-lock {
   background: #fff4e8;
   color: var(--warn);
   font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
 }
 
 .hidden { display: none; }
