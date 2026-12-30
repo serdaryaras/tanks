@@ -8,6 +8,10 @@
     { id: "sideInnerHull", group: "side", region: "side", label: "Borda iç cidarı", kind: "plate" },
     { id: "deckPlate", group: "deck", region: "deck", label: "Güverte kaplaması", kind: "plate" },
     { id: "endBulkheads", group: "side", region: "cargo", label: "Kargo bölgesi uç perdeleri", kind: "plate" },
+    { id: "fwdBulkheadTrans", group: "fwdBulkhead", region: "cargo", label: "Baş perde enine elemanları", kind: "transverse", role: "ordinary", heightMode: "scantling", bulkhead: "forward" },
+    { id: "fwdBulkheadLongs", group: "fwdBulkhead", region: "cargo", label: "Baş perde boyuna elemanları", kind: "longitudinal", role: "ordinary", heightMode: "scantling", bulkhead: "forward" },
+    { id: "aftBulkheadTrans", group: "aftBulkhead", region: "cargo", label: "Kıç perde enine elemanları", kind: "transverse", role: "ordinary", heightMode: "scantling", bulkhead: "aft" },
+    { id: "aftBulkheadLongs", group: "aftBulkhead", region: "cargo", label: "Kıç perde boyuna elemanları", kind: "longitudinal", role: "ordinary", heightMode: "scantling", bulkhead: "aft" },
     { id: "floors", group: "bottom", region: "bottom", label: "Enine posta", kind: "transverse", role: "ordinary", pair: "deepFloors", heightMode: "scantling" },
     { id: "deepFloors", group: "bottom", region: "bottom", label: "Derin döşekler", kind: "transverse", role: "deep", pair: "floors", ordinaryId: "floors", heightMode: "db" },
     { id: "girders", group: "bottom", region: "bottom", label: "Boyuna kirişler / tulani", kind: "longitudinal", role: "deep", pair: "bottomLongs", ordinaryId: "bottomLongs", heightMode: "db" },
@@ -30,8 +34,10 @@
     D: 7.8,
     dbHeight: 1.1,
     wingWidth: 0.8,
-    longSpacing: 680,
-    transSpacing: 680,
+    longSpacing: 600,
+    transSpacing: 600,
+    fwdLength: 6,
+    aftLength: 6,
     deckMembers: "below",
     members: {
       bottomShell: { present: true, thickness: 12 },
@@ -40,6 +46,10 @@
       sideInnerHull: { present: true, thickness: 10 },
       deckPlate: { present: true, thickness: 10 },
       endBulkheads: { present: true, thickness: 10 },
+      fwdBulkheadTrans: { present: true, thickness: 10, height: 150 },
+      fwdBulkheadLongs: { present: true, thickness: 12, height: 120 },
+      aftBulkheadTrans: { present: true, thickness: 10, height: 150 },
+      aftBulkheadLongs: { present: true, thickness: 12, height: 120 },
       floors: { present: false, thickness: 10, height: 150 },
       deepFloors: { present: true, every: 4, thickness: 12 },
       girders: { present: true, every: 3, thickness: 12 },
@@ -196,6 +206,7 @@
 
   function memberSpacingMm(def, transMm, longMm) {
     if (!def || def.kind === "plate") return 0;
+    if (def.bulkhead) return longMm;
     return def.kind === "transverse" ? transMm : longMm;
   }
 
@@ -286,6 +297,8 @@
     const cargoH = D - dbH;
     const longMm = Math.max(1, num(params.longSpacing, DEFAULTS.longSpacing));
     const transMm = Math.max(1, num(params.transSpacing, DEFAULTS.transSpacing));
+    const fwdLen = Math.max(0, num(params.fwdLength, DEFAULTS.fwdLength));
+    const aftLen = Math.max(0, num(params.aftLength, DEFAULTS.aftLength));
     const longM = mmToM(longMm);
     const transM = mmToM(transMm);
     const deckAbove = params.deckMembers === "above";
@@ -298,6 +311,11 @@
       wingWidth: wing,
       cargoBreadth: cargoB,
       cargoHeight: cargoH,
+      fwdLength: fwdLen,
+      aftLength: aftLen,
+      xMin: -aftLen,
+      xMax: L + fwdLen,
+      totalLength: L + fwdLen + aftLen,
       longSpacing_mm: longMm,
       transSpacing_mm: transMm,
       deckMembers: deckAbove ? "above" : "below"
@@ -361,9 +379,14 @@
       const record = emptyRecord(def, state, spacingMm);
       record.present = active(state);
       if (def.kind !== "plate") {
-        record.fittedSpacing_m = def.kind === "transverse" ? transPlan.fittedM : bottomLongPlan.fittedM;
-        if (def.id === "floors" || def.id === "sideFrames" || def.id === "deckFrames" || def.id === "deepFloors" || def.id === "webFrames" || def.id === "deepBeams") {
-          record.stations = transPlan.stations.slice();
+        if (def.bulkhead) {
+          record.fittedSpacing_m = def.kind === "transverse" ? hullLongPlan.fittedM : cargoLongPlan.fittedM;
+          record.stations = (def.kind === "transverse" ? hullLongPlan.stations : cargoLongPlan.stations).slice();
+        } else {
+          record.fittedSpacing_m = def.kind === "transverse" ? transPlan.fittedM : bottomLongPlan.fittedM;
+          if (def.id === "floors" || def.id === "sideFrames" || def.id === "deckFrames" || def.id === "deepFloors" || def.id === "webFrames" || def.id === "deepBeams") {
+            record.stations = transPlan.stations.slice();
+          }
         }
       }
       records[def.id] = record;
@@ -813,6 +836,94 @@
       });
     }
 
+    const bulkT = Math.max(mmToM(st.endBulkheads.thicknessMm), 0.004);
+
+    function placeBulkheadMembers(transId, longId, bulkX, inward) {
+      const transStations = hullLongPlan.stations;
+      const longStations = cargoLongPlan.stations;
+      if (records[transId].present) {
+        const t = Math.max(mmToM(st[transId].thicknessMm), 0.003);
+        const h = Math.max(mmToM(st[transId].heightMm), 0.01);
+        const x = bulkX + inward * (bulkT + h / 2);
+        transStations.forEach(function (y) {
+          addSolid({
+            role: "structure", kind: "transverse", region: "cargo", band: "hold", group: transId,
+            x: x, y: y, z: 0, sx: h, sy: t, sz: cargoB
+          });
+        });
+        finishMember(transId, {
+          count: transStations.length,
+          placedCount: transStations.length,
+          spacing_m: hullLongPlan.spacingM,
+          spacing_mm: longMm,
+          fittedSpacing_m: hullLongPlan.fittedM,
+          height_m: h,
+          span_m: cargoB,
+          lengthEach_m: cargoB,
+          totalLength_m: transStations.length * cargoB,
+          stations: transStations
+        });
+      }
+      if (records[longId].present) {
+        const t = Math.max(mmToM(st[longId].thicknessMm), 0.003);
+        const h = Math.max(mmToM(st[longId].heightMm), 0.01);
+        const x = bulkX + inward * (bulkT + h / 2);
+        longStations.forEach(function (z) {
+          addSolid({
+            role: "structure", kind: "longitudinal", region: "cargo", band: "hold", group: longId,
+            x: x, y: dbH + cargoH / 2, z: z, sx: h, sy: cargoH, sz: t
+          });
+        });
+        finishMember(longId, {
+          count: longStations.length,
+          placedCount: longStations.length,
+          spacing_m: cargoLongPlan.spacingM,
+          spacing_mm: longMm,
+          fittedSpacing_m: cargoLongPlan.fittedM,
+          height_m: h,
+          span_m: cargoH,
+          lengthEach_m: cargoH,
+          totalLength_m: longStations.length * cargoH,
+          stations: longStations
+        });
+      }
+    }
+
+    placeBulkheadMembers("aftBulkheadTrans", "aftBulkheadLongs", 0, 1);
+    placeBulkheadMembers("fwdBulkheadTrans", "fwdBulkheadLongs", L, -1);
+
+    function addCompartment(region, bandGroup, xCenter, length, outerX) {
+      if (length <= 0) return;
+      const shellT = Math.max(mmToM(st.sideShell.thicknessMm), 0.004);
+      const bottomT = Math.max(mmToM(st.bottomShell.thicknessMm), 0.004);
+      const deckPlateT = Math.max(mmToM(st.deckPlate.thicknessMm), 0.004);
+      const endT = Math.max(mmToM(st.endBulkheads.thicknessMm), 0.004);
+      addSolid({ role: "outer", kind: "plate", region: region, band: "db", group: bandGroup, x: xCenter, y: bottomT / 2, z: 0, sx: length, sy: bottomT, sz: B });
+      addSolid({ role: "outer", kind: "plate", region: region, band: "deck", group: bandGroup, x: xCenter, y: D - deckPlateT / 2, z: 0, sx: length, sy: deckPlateT, sz: B });
+      addSolid({ role: "outer", kind: "plate", region: region, band: "hold", group: bandGroup, x: xCenter, y: D / 2, z: B / 2 - shellT / 2, sx: length, sy: D, sz: shellT });
+      addSolid({ role: "outer", kind: "plate", region: region, band: "hold", group: bandGroup, x: xCenter, y: D / 2, z: -B / 2 + shellT / 2, sx: length, sy: D, sz: shellT });
+      addSolid({ role: "outer", kind: "plate", region: region, band: "hold", group: bandGroup, x: outerX, y: D / 2, z: 0, sx: endT, sy: D, sz: B });
+    }
+
+    addCompartment("aftComp", "aftCompartment", -aftLen / 2, aftLen, -aftLen + Math.max(mmToM(st.endBulkheads.thicknessMm), 0.004) / 2);
+    addCompartment("fwdComp", "fwdCompartment", L + fwdLen / 2, fwdLen, L + fwdLen - Math.max(mmToM(st.endBulkheads.thicknessMm), 0.004) / 2);
+
+    function compartmentPlate(id, label, length) {
+      const area = length > 0 ? (2 * (B * length + D * length + B * D) ) : 0;
+      plates.push({
+        id: id,
+        label: label,
+        present: length > 0,
+        count: length > 0 ? 1 : 0,
+        spacing_m: 0,
+        thickness_m: mmToM(st.sideShell.thicknessMm),
+        height_m: D,
+        area_m2: area
+      });
+    }
+    compartmentPlate("aftCompartment", "Kıç kompartman kaplaması", aftLen);
+    compartmentPlate("fwdCompartment", "Baş kompartman kaplaması", fwdLen);
+
     MEMBER_DEFS.forEach(function (def) {
       if (def.kind === "plate") return;
       const record = records[def.id];
@@ -833,7 +944,10 @@
       wingPort_m3: wing * cargoH * L,
       wingStarboard_m3: wing * cargoH * L,
       doubleBottom_m3: B * dbH * L,
-      prism_m3: L * B * D
+      prism_m3: L * B * D,
+      aftCompartment_m3: aftLen * B * D,
+      fwdCompartment_m3: fwdLen * B * D,
+      total_m3: L * B * D + aftLen * B * D + fwdLen * B * D
     };
 
     const derived = {
@@ -848,7 +962,11 @@
       ordinaryBottomWeb_mm: st.floors.heightMm,
       ordinarySideWeb_mm: st.sideFrames.heightMm,
       longSpacing_mm: longMm,
-      transSpacing_mm: transMm
+      transSpacing_mm: transMm,
+      fwdLength_mm: mToMm(fwdLen),
+      aftLength_mm: mToMm(aftLen),
+      bulkheadSpan_mm: mToMm(cargoB),
+      bulkheadHeight_mm: mToMm(cargoH)
     };
 
     const grid = buildCargoGrid(env, transPlan, cargoLongPlan, hullLongPlan);
@@ -889,6 +1007,28 @@
           };
         }),
         volumes: volumes,
+        compartments: {
+          aft: {
+            id: "aftCompartment",
+            label: "Kıç kompartman",
+            length_m: aftLen,
+            breadth_m: B,
+            height_m: D,
+            volume_m3: volumes.aftCompartment_m3,
+            provisionalDefault_m: DEFAULTS.aftLength,
+            provisional: true
+          },
+          forward: {
+            id: "fwdCompartment",
+            label: "Baş kompartman",
+            length_m: fwdLen,
+            breadth_m: B,
+            height_m: D,
+            volume_m3: volumes.fwdCompartment_m3,
+            provisionalDefault_m: DEFAULTS.fwdLength,
+            provisional: true
+          }
+        },
         grid: {
           surfaces: grid.surfaces,
           transSpacing_mm: grid.transSpacing_mm,

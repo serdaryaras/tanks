@@ -13,6 +13,8 @@
     cargo: 0xd7a441,
     wing: 0x3d7ea6,
     db: 0x2f6f8f,
+    fwd: 0x5f8f6a,
+    aft: 0x8f6a5f,
     grid: 0x1c3f66
   };
 
@@ -46,7 +48,7 @@
     const fill = new THREE.DirectionalLight(0xd6e6f5, 0.35);
     fill.position.set(-20, 10, -25);
     this.scene.add(fill);
-    this.grid = new THREE.GridHelper(80, 40, 0x9bb0c4, 0xc5d4e2);
+    this.grid = new THREE.GridHelper(120, 48, 0x9bb0c4, 0xc5d4e2);
     this.scene.add(this.grid);
     this.visibility = { outer: true, inner: true, structure: true, grid: true, volumes: false, region: "all" };
     this._cargoHalf = 6.5;
@@ -174,10 +176,14 @@
     }
     const env = model.envelope;
     this._cargoHalf = env.cargoBreadth / 2;
-    this.grid.position.set(env.L / 2, 0, 0);
+    this._cargoL = env.L;
+    const xMin = env.xMin == null ? 0 : env.xMin;
+    const xMax = env.xMax == null ? env.L : env.xMax;
+    const totalLength = env.totalLength || env.L;
+    this.grid.position.set((xMin + xMax) / 2, 0, 0);
     if (!this._framed) {
-      this.target.set(env.L / 2, env.D / 2, 0);
-      this.radius = Math.max(env.L, env.B, env.D) * 1.35;
+      this.target.set((xMin + xMax) / 2, env.D / 2, 0);
+      this.radius = Math.max(totalLength, env.B, env.D) * 1.35;
       this.theta = Math.PI * 0.28;
       this.phi = Math.PI * 0.38;
       this._framed = true;
@@ -219,6 +225,8 @@
     addVolume(env.L * 0.98, env.cargoHeight * 0.96, env.wingWidth * 0.9, env.L / 2, env.dbHeight + env.cargoHeight / 2, env.cargoBreadth / 2 + env.wingWidth / 2, COLORS.wing, "wingStarboard", "hold");
     addVolume(env.L * 0.98, env.cargoHeight * 0.96, env.wingWidth * 0.9, env.L / 2, env.dbHeight + env.cargoHeight / 2, -(env.cargoBreadth / 2 + env.wingWidth / 2), COLORS.wing, "wingPort", "hold");
     addVolume(env.L * 0.98, env.dbHeight * 0.9, env.B * 0.96, env.L / 2, env.dbHeight / 2, 0, COLORS.db, "bottom", "db");
+    if (env.aftLength > 0) addVolume(env.aftLength * 0.96, env.D * 0.96, env.B * 0.96, -env.aftLength / 2, env.D / 2, 0, COLORS.aft, "aftComp", "hold");
+    if (env.fwdLength > 0) addVolume(env.fwdLength * 0.96, env.D * 0.96, env.B * 0.96, env.L + env.fwdLength / 2, env.D / 2, 0, COLORS.fwd, "fwdComp", "hold");
 
     if (model.grid && model.grid.lines && model.grid.lines.length) {
       const positions = [];
@@ -258,6 +266,8 @@
     }
     if (filter === "wingPort") return region === "wingPort";
     if (filter === "wingStarboard") return region === "wingStarboard";
+    if (filter === "fwdComp") return region === "fwdComp" || group === "fwdBulkheadTrans" || group === "fwdBulkheadLongs" || (group === "endBulkheads" && mesh.position.x > this._cargoL / 2);
+    if (filter === "aftComp") return region === "aftComp" || group === "aftBulkheadTrans" || group === "aftBulkheadLongs" || (group === "endBulkheads" && mesh.position.x < this._cargoL / 2);
     return true;
   };
 
