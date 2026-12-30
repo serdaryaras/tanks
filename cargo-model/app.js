@@ -9,6 +9,8 @@
     "Çift dip, kanat tanklarının altına da uzanır. Kanat tankları iç dipten güverteye kadardır.",
     "Kargo tankı altı yüzeyle kapanır: tank üstü, güverte, iskele iç cidar, sancak iç cidar, kıç uç ve baş uç. Bu yüzeylerde enine ve boyuna posta aralıklarından bir ızgara oluşur.",
     "Yapı elemanları bu ızgara üzerinde oturur. Kullanıcı yalnızca boyuna posta arası ve enine posta arası girer; her eleman için ayrı aralık istenmez.",
+    "Kargo tankı içi yapı elemanı taşımaz. Dip elemanları çift dipte, borda elemanları kanat tankında, güverte elemanları güverte kaplamasının dışında durur.",
+    "Baş ve kıç perde elemanları kargo tankının karşı yüzünde, ilgili baş veya kıç kompartman tarafındadır.",
     "Derin elemanlar uzunluk aralığı ile değil, her N adi istasyonda bir yerleştirilir. Varsayılan: derin posta, derin döşek ve derin kemere her 4 adi istasyonda bir.",
     "Derin elemanın bulunduğu istasyonda aynı ailedeki adi eleman yerleştirilmez.",
     "Eleman adedi girilmez. Izgara istasyonları adedi belirler; hesaplanan adet salt okunurdur.",
@@ -20,12 +22,12 @@
     "İskele ve sancak kanat tankları aynıdır. İskele yapı girişleri sancağa uygulanır; sancak girişleri kilitlidir.",
     "Levha kalınlıkları, iç cidar ve güverte eleman yükseklikleri net okunamadığı için geçici değerlerdir.",
     "Sintine yarıçapı, braketler, menholler ve stifner alınları modellenmez.",
-    "Güverte tek cidarlıdır. Güverte boyuna postaları, enine postaları, derin kemereler ve güverte kirişleri güverte kaplamasının altında veya üstünde seçilebilir; varsayılan altındadır.",
+    "Güverte tek cidarlıdır. Güverte boyuna postaları, enine postaları, derin kemereler ve güverte kirişleri kargo hacmine girmemesi için güverte kaplamasının üstündedir.",
     "Uç perdeler prizmayı kapatmak için eklendi; çizimlerde kargo boyu ayrıca verilmediği için boy L kullanıldı.",
     "Boyuna posta arası ve enine posta arası varsayılanı 600 mm’dir.",
     "Baş kompartman kargo tankının başında, kıç kompartman kıçındadır. Boyları çizimde verilmediği için geçici varsayılan 6,00 m’dir ve arayüzden değiştirilir.",
     "Baş perde kargo tankının başını kapatır ve baş kompartmana açılır. Kıç perde kargo tankının kıçını kapatır ve kıç kompartmana açılır.",
-    "Perde üzerinde boyuna eleman yükseklik yönünde uzanır. Perde ızgarası boyuna posta arası ile kurulur; enine posta arası gemi boyundaki istasyonları belirler."
+    "Perde üzerinde boyuna eleman yükseklik yönünde uzanır. Perde ızgarası boyuna posta arası ile kurulur. Perde elemanları kompartman tarafındadır."
   ];
 
   const MAIN_FIELDS = [
@@ -80,14 +82,17 @@
     deckLongs: true,
     deckFrames: true,
     deepBeams: true,
-    deckGirders: true,
-    fwdBulkheadTrans: true,
-    fwdBulkheadLongs: true,
-    aftBulkheadTrans: true,
-    aftBulkheadLongs: true
+    deckGirders: true
   };
 
   const state = CargoModel.clone(CargoModel.DEFAULTS);
+  try {
+    const saved = JSON.parse(localStorage.getItem("cargoModelState") || "null");
+    if (saved && typeof saved === "object") {
+      Object.keys(saved).forEach(function (key) { state[key] = saved[key]; });
+      state.deckMembers = "above";
+    }
+  } catch (err) { /* kayıt yoksa varsayılan geometri kullanılır */ }
   const canvas = document.getElementById("view");
   const viewer = new CargoViewer(canvas);
   let currentFilter = "all";
@@ -269,8 +274,8 @@
         deckLabel.textContent = "Güverte elemanları konumu";
         const deckSelect = document.createElement("select");
         deckSelect.id = "deckMembersPanel";
-        deckSelect.innerHTML = '<option value="below">Güvertenin altında</option><option value="above">Güvertenin üstünde</option>';
-        deckSelect.value = state.deckMembers === "above" ? "above" : "below";
+        deckSelect.innerHTML = '<option value="above">Güvertenin üstünde</option>';
+        deckSelect.value = "above";
         deckSelect.addEventListener("change", function (event) {
           setDeckMembers(event.target.value);
         });
@@ -282,8 +287,8 @@
         const note = document.createElement("p");
         note.className = "hint";
         note.textContent = group.id === "fwdBulkhead"
-          ? "Baş perde kargo tankının başını kapatır ve baş kompartmana açılır. Boyuna elemanlar yükseklik yönünde uzanır."
-          : "Kıç perde kargo tankının kıçını kapatır ve kıç kompartmana açılır. Boyuna elemanlar yükseklik yönünde uzanır.";
+          ? "Baş perde kargo tankının başını kapatır. Elemanlar kargo tarafında değil, baş kompartman tarafındadır. Boyuna elemanlar yükseklik yönünde uzanır."
+          : "Kıç perde kargo tankının kıçını kapatır. Elemanlar kargo tarafında değil, kıç kompartman tarafındadır. Boyuna elemanlar yükseklik yönünde uzanır.";
         section.appendChild(note);
       }
 
@@ -327,7 +332,7 @@
   }
 
   function setDeckMembers(value) {
-    state.deckMembers = value === "above" ? "above" : "below";
+    state.deckMembers = "above";
     const top = document.getElementById("deckMembers");
     const panel = document.getElementById("deckMembersPanel");
     if (top) top.value = state.deckMembers;
@@ -349,6 +354,7 @@
     viewer.setModel(model);
     window.cargoModelData = model.heatLossReady;
     window.cargoModelFull = model;
+    try { localStorage.setItem("cargoModelState", JSON.stringify(state)); } catch (err) { /* tarayıcı deposu yoksa hesap sayfası varsayılanı kullanır */ }
 
     const warn = document.getElementById("warnings");
     if (model.warnings.length) {

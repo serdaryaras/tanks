@@ -11,8 +11,12 @@
       <div>
         <p class="eyebrow">Yapısal model · ısı kaybı hazırlığı</p>
         <h1>Çift cidarlı tanker kargo bölgesi</h1>
-        <p class="lead">Prizmatik yarı gemi modeli, merkez hattına göre aynalanır. Ana boyutlar metre, yapı elemanları milimetredir. Bu adımda ısı kaybı hesabı yoktur.</p>
+        <p class="lead">Prizmatik yarı gemi modeli, merkez hattına göre aynalanır. Ana boyutlar metre, yapı elemanları milimetredir. Kargo tankı içi eleman taşımaz. Isı kaybı ikinci sayfadadır.</p>
       </div>
+      <nav class="page-nav">
+        <a href="index.html" aria-current="page">Geometri</a>
+        <a href="isi-kaybi.html">Isı kaybı</a>
+      </nav>
     </header>
 
     <div class="layout">
@@ -48,7 +52,6 @@
             </label>
             <label>Güverte elemanları
               <select id="deckMembers">
-                <option value="below">Güvertenin altında</option>
                 <option value="above">Güvertenin üstünde</option>
               </select>
             </label>
@@ -60,7 +63,7 @@
             <label class="check"><input id="visGrid" type="checkbox" checked /> Kargo tankı ızgarası</label>
             <label class="check"><input id="visVolumes" type="checkbox" /> Tank hacimleri</label>
           </div>
-          <p class="hint">Döndürmek için sürükleyin, yakınlaştırmak için tekerlek veya iki parmak kullanın. 3B görünüm üzerinde kaydırma sayfayı kaydırmaz. İç yapıyı görmek için dış kaplamayı gizleyin. Bölge süzgeci seçilen bölmenin kaplama, yapı ve ilgili veri girişlerini bırakır; dış kaplama gizleme bu süzgeçle birlikte çalışır. Güverte boyuna postaları, enine postaları, derin kemereler ve güverte kirişleri kaplamanın altında veya üstünde durabilir. Kargo tankının altı yüzeyi posta ızgarasıyla çerçeveli görünür. Baş ve kıç perdelerde boyuna eleman yükseklik yönünde uzanır.</p>
+          <p class="hint">Döndürmek için sürükleyin, yakınlaştırmak için tekerlek veya iki parmak kullanın. 3B görünüm üzerinde kaydırma sayfayı kaydırmaz. İç yapıyı görmek için dış kaplamayı gizleyin. Bölge süzgeci seçilen bölmenin kaplama, yapı ve ilgili veri girişlerini bırakır; dış kaplama gizleme bu süzgeçle birlikte çalışır. Güverte elemanları kaplamanın üstündedir. Kargo tankının altı yüzeyi posta ızgarasıyla çerçeveli görünür; ızgara yapı elemanı değildir. Baş ve kıç perde elemanları kompartman tarafındadır ve boyuna eleman yükseklik yönünde uzanır.</p>
           <div class="btn-row">
             <button type="button" id="btnHideOuter" class="btn">Dış kaplamayı gizle</button>
             <button type="button" id="btnReset" class="btn">Varsayılanlara dön</button>
@@ -69,7 +72,7 @@
         </section>
         <section>
           <h2>Elemanlar</h2>
-          <p class="hint">Her eleman yanındaki kutuyla açılıp kapanır. Kalınlık ve tarama ölçüsü olan gövde yüksekliği milimetre olarak girilir. Döşek ve tülani yüksekliği çift dip yüksekliğini, diğer topolojik açıklıklar bölme genişliği veya yüksekliğini izler ve salt okunurdur. Derin eleman, her N adi istasyonda bir yerleşir. Dip enine postası ve borda enine postaları varsayılan olarak kapalıdır. Sancak kanat tankı iskele ile aynıdır ve kilitlidir. Derin eleman istasyonunda aynı ailedeki adi eleman yoktur. Baş ve kıç perde elemanları kargo tankı ızgarasına oturur.</p>
+          <p class="hint">Her eleman yanındaki kutuyla açılıp kapanır. Kalınlık ve tarama ölçüsü olan gövde yüksekliği milimetre olarak girilir. Döşek ve tülani yüksekliği çift dip yüksekliğini, diğer topolojik açıklıklar bölme genişliği veya yüksekliğini izler ve salt okunurdur. Derin eleman, her N adi istasyonda bir yerleşir. Dip enine postası ve borda enine postaları varsayılan olarak kapalıdır. Sancak kanat tankı iskele ile aynıdır ve kilitlidir. Derin eleman istasyonunda aynı ailedeki adi eleman yoktur. Baş ve kıç perde elemanları kompartman tarafında, kargo tankı ızgarasına oturur.</p>
           <ul class="legend">
             <li><span class="swatch transverse"></span> Enine eleman</li>
             <li><span class="swatch longitudinal"></span> Boyuna eleman</li>

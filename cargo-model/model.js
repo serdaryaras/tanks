@@ -8,10 +8,10 @@
     { id: "sideInnerHull", group: "side", region: "side", label: "Borda iç cidarı", kind: "plate" },
     { id: "deckPlate", group: "deck", region: "deck", label: "Güverte kaplaması", kind: "plate" },
     { id: "endBulkheads", group: "side", region: "cargo", label: "Kargo bölgesi uç perdeleri", kind: "plate" },
-    { id: "fwdBulkheadTrans", group: "fwdBulkhead", region: "cargo", label: "Baş perde enine elemanları", kind: "transverse", role: "ordinary", heightMode: "scantling", bulkhead: "forward" },
-    { id: "fwdBulkheadLongs", group: "fwdBulkhead", region: "cargo", label: "Baş perde boyuna elemanları", kind: "longitudinal", role: "ordinary", heightMode: "scantling", bulkhead: "forward" },
-    { id: "aftBulkheadTrans", group: "aftBulkhead", region: "cargo", label: "Kıç perde enine elemanları", kind: "transverse", role: "ordinary", heightMode: "scantling", bulkhead: "aft" },
-    { id: "aftBulkheadLongs", group: "aftBulkhead", region: "cargo", label: "Kıç perde boyuna elemanları", kind: "longitudinal", role: "ordinary", heightMode: "scantling", bulkhead: "aft" },
+    { id: "fwdBulkheadTrans", group: "fwdBulkhead", region: "fwdComp", label: "Baş perde enine elemanları", kind: "transverse", role: "ordinary", heightMode: "scantling", bulkhead: "forward" },
+    { id: "fwdBulkheadLongs", group: "fwdBulkhead", region: "fwdComp", label: "Baş perde boyuna elemanları", kind: "longitudinal", role: "ordinary", heightMode: "scantling", bulkhead: "forward" },
+    { id: "aftBulkheadTrans", group: "aftBulkhead", region: "aftComp", label: "Kıç perde enine elemanları", kind: "transverse", role: "ordinary", heightMode: "scantling", bulkhead: "aft" },
+    { id: "aftBulkheadLongs", group: "aftBulkhead", region: "aftComp", label: "Kıç perde boyuna elemanları", kind: "longitudinal", role: "ordinary", heightMode: "scantling", bulkhead: "aft" },
     { id: "floors", group: "bottom", region: "bottom", label: "Enine posta", kind: "transverse", role: "ordinary", pair: "deepFloors", heightMode: "scantling" },
     { id: "deepFloors", group: "bottom", region: "bottom", label: "Derin döşekler", kind: "transverse", role: "deep", pair: "floors", ordinaryId: "floors", heightMode: "db" },
     { id: "girders", group: "bottom", region: "bottom", label: "Boyuna kirişler / tulani", kind: "longitudinal", role: "deep", pair: "bottomLongs", ordinaryId: "bottomLongs", heightMode: "db" },
@@ -38,7 +38,7 @@
     transSpacing: 600,
     fwdLength: 6,
     aftLength: 6,
-    deckMembers: "below",
+    deckMembers: "above",
     members: {
       bottomShell: { present: true, thickness: 12 },
       innerBottom: { present: true, thickness: 10 },
@@ -301,7 +301,7 @@
     const aftLen = Math.max(0, num(params.aftLength, DEFAULTS.aftLength));
     const longM = mmToM(longMm);
     const transM = mmToM(transMm);
-    const deckAbove = params.deckMembers === "above";
+    const deckAbove = true;
     const warnings = [];
     const env = {
       L: L,
@@ -838,16 +838,16 @@
 
     const bulkT = Math.max(mmToM(st.endBulkheads.thicknessMm), 0.004);
 
-    function placeBulkheadMembers(transId, longId, bulkX, inward) {
+    function placeBulkheadMembers(transId, longId, bulkX, outward, region) {
       const transStations = hullLongPlan.stations;
       const longStations = cargoLongPlan.stations;
       if (records[transId].present) {
         const t = Math.max(mmToM(st[transId].thicknessMm), 0.003);
         const h = Math.max(mmToM(st[transId].heightMm), 0.01);
-        const x = bulkX + inward * (bulkT + h / 2);
+        const x = bulkX + outward * (bulkT + h / 2);
         transStations.forEach(function (y) {
           addSolid({
-            role: "structure", kind: "transverse", region: "cargo", band: "hold", group: transId,
+            role: "structure", kind: "transverse", region: region, band: "hold", group: transId,
             x: x, y: y, z: 0, sx: h, sy: t, sz: cargoB
           });
         });
@@ -867,10 +867,10 @@
       if (records[longId].present) {
         const t = Math.max(mmToM(st[longId].thicknessMm), 0.003);
         const h = Math.max(mmToM(st[longId].heightMm), 0.01);
-        const x = bulkX + inward * (bulkT + h / 2);
+        const x = bulkX + outward * (bulkT + h / 2);
         longStations.forEach(function (z) {
           addSolid({
-            role: "structure", kind: "longitudinal", region: "cargo", band: "hold", group: longId,
+            role: "structure", kind: "longitudinal", region: region, band: "hold", group: longId,
             x: x, y: dbH + cargoH / 2, z: z, sx: h, sy: cargoH, sz: t
           });
         });
@@ -889,8 +889,8 @@
       }
     }
 
-    placeBulkheadMembers("aftBulkheadTrans", "aftBulkheadLongs", 0, 1);
-    placeBulkheadMembers("fwdBulkheadTrans", "fwdBulkheadLongs", L, -1);
+    placeBulkheadMembers("aftBulkheadTrans", "aftBulkheadLongs", 0, -1, "aftComp");
+    placeBulkheadMembers("fwdBulkheadTrans", "fwdBulkheadLongs", L, 1, "fwdComp");
 
     function addCompartment(region, bandGroup, xCenter, length, outerX) {
       if (length <= 0) return;

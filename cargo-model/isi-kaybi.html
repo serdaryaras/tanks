@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kargo tankı ısı kaybı</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div>
+        <p class="eyebrow">Isı kaybı hesabı</p>
+        <h1>Kargo tankı ısı kaybı</h1>
+        <p class="lead">Geometri kargo modeli sayfasından gelir. Draft, hava sıcaklığı ve deniz suyu sıcaklığı bu sayfada girilir. Draft her yüzeyi deniz teması ve hava teması olarak ayırır. Sonuçlar kW’dir.</p>
+      </div>
+      <nav class="page-nav">
+        <a href="index.html">Geometri</a>
+        <a href="isi-kaybi.html" aria-current="page">Isı kaybı</a>
+      </nav>
+    </header>
+
+    <div class="layout heat-layout">
+      <aside class="panel controls">
+        <section>
+          <h2>Sınır şartları</h2>
+          <p class="hint">Draft girilmeden hesap yapılmaz. Aşağıdaki draft geçici varsayılandır ve düzenlenebilir. Sıcaklıklar °C’dir.</p>
+          <div class="grid-2">
+            <label>Draft (m)
+              <input id="draft" type="number" step="0.01" min="0" value="4.50" />
+            </label>
+            <label>Hava sıcaklığı (°C)
+              <input id="tAir" type="number" step="0.1" value="15" />
+            </label>
+            <label>Deniz suyu sıcaklığı (°C)
+              <input id="tSea" type="number" step="0.1" value="10" />
+            </label>
+            <label>Doluluk (%)
+              <input id="fill" type="number" step="1" min="1" max="100" value="100" />
+            </label>
+          </div>
+          <p class="provisional">Geçici varsayılanlar: draft 4,50 m, hava 15 °C, deniz 10 °C, doluluk %100. Hepsi düzenlenebilir.</p>
+        </section>
+        <section>
+          <h2>Kargo</h2>
+          <p class="hint">Liste HeatlossTNO’daki on bir kargodur. Ham petrol ve HFO için yoğunluk, genleşme, viskozite, cp ve λ o depodaki bağıntılardan gelir. Diğer dokuz kargoda yoğunluk ve genleşme yoktur; viskozite yalnız 40 °C’dedir. Eksik özellik başka üründen doldurulmaz.</p>
+          <div class="stack-fields">
+            <label>Kargo
+              <select id="cargoId"></select>
+            </label>
+            <label>Kargo sıcaklığı (°C)
+              <input id="tCargo" type="number" step="0.1" />
+            </label>
+          </div>
+          <div class="grid-2">
+            <label>Yoğunluk ρ (kg/m³)
+              <input id="rho" type="number" step="0.1" min="0" placeholder="eksikse girin" />
+            </label>
+            <label>Isıl genleşme β (1/K)
+              <input id="beta" type="number" step="0.000001" min="0" placeholder="eksikse girin" />
+            </label>
+            <label>Viskozite (cS)
+              <input id="viscosityCs" type="number" step="0.1" min="0" placeholder="eksikse girin" />
+            </label>
+            <label>Dip durgun tabaka (mm)
+              <input id="bottomLayerMm" type="number" step="1" min="0" placeholder="kangal yoksa girin" />
+            </label>
+          </div>
+        </section>
+        <section>
+          <h2>Yapı ve ortam</h2>
+          <div class="grid-2">
+            <label>Boyalı çelik emisivitesi
+              <input id="emissivity" type="number" step="0.01" min="0.01" max="0.99" placeholder="gerekli" />
+            </label>
+            <label>Çelik λ (W/mK)
+              <input id="lambdaSteel" type="number" step="0.1" min="1" value="52" />
+            </label>
+            <label>Tuzluluk (g/kg)
+              <input id="salinity" type="number" step="0.1" min="0.1" max="159" value="35" />
+            </label>
+          </div>
+          <p class="provisional">Çelik λ = 52 W/mK Pachis 2018 s.38 değeridir ve geçicidir. Tuzluluk 35 g/kg geçicidir. Emisivite boya verisi olmadığı için boş bırakılır; Pachis’in boyasız 0,2 değeri kopyalanmaz.</p>
+          <div class="btn-row">
+            <button type="button" id="btnCalc" class="btn">Hesapla</button>
+          </div>
+        </section>
+        <section>
+          <h2>Geometri özeti</h2>
+          <div id="geomSummary" class="summary"></div>
+        </section>
+      </aside>
+
+      <main class="stage heat-stage">
+        <div id="statusBox" class="warnings hidden"></div>
+        <section class="results heat-results">
+          <h2>Draft ayrımı</h2>
+          <div id="splitSummary" class="summary"></div>
+          <h2>Yüzey kayıpları</h2>
+          <div id="totalLine" class="total-line"></div>
+          <div class="table-wrap"><table id="surfaceTable"></table></div>
+          <h3>Uyarılar ve duran parçalar</h3>
+          <ul class="assumptions" id="warningList"></ul>
+        </section>
+      </main>
+    </div>
+
+    <script src="model.js"></script>
+    <script src="cargoes.js"></script>
+    <script src="heat-loss.js"></script>
+    <script src="heat-loss-app.js"></script>
+  </body>
+</html>

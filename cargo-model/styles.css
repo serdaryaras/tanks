@@ -27,6 +27,35 @@ html, body {
 
 .top {
   padding: 18px 20px 8px;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.page-nav {
+  display: flex;
+  gap: 8px;
+}
+
+.page-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--deep);
+  text-decoration: none;
+  font-size: 13px;
+}
+
+.page-nav a[aria-current="page"] {
+  background: var(--deep);
+  color: #fff;
+  border-color: var(--deep);
 }
 
 .eyebrow {
@@ -373,10 +402,34 @@ th, td {
 
 .assumptions { padding-left: 18px; margin: 0; }
 
+.provisional {
+  margin: 8px 0 0;
+  color: var(--warn);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.heat-layout { align-items: start; }
+.heat-stage { padding: 12px; }
+.heat-results { margin-top: 0; }
+.total-line {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+#surfaceTable td:last-child,
+#surfaceTable th:last-child {
+  white-space: normal;
+  min-width: 9rem;
+}
+
 @media (max-width: 900px) {
   .layout { grid-template-columns: 1fr; }
   .stage { order: -1; }
   .controls { max-height: none; order: 0; }
+  .heat-layout .controls { order: -1; }
+  .heat-layout .stage { order: 0; }
   #view { height: 52vh; }
   .summary { grid-template-columns: 1fr 1fr; }
   h1 { font-size: 22px; }

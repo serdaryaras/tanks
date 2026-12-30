@@ -260,6 +260,7 @@
     if (filter === "deck") return band === "deck" || region === "deck";
     if (filter === "cargo") {
       if (role === "grid") return true;
+      if (group === "fwdBulkheadTrans" || group === "fwdBulkheadLongs" || group === "aftBulkheadTrans" || group === "aftBulkheadLongs") return false;
       if (region === "cargo" || group === "sideInnerHull") return true;
       if (band === "deck") return Math.abs(mesh.position.z) <= this._cargoHalf + 0.05;
       return false;
