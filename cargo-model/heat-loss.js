@@ -137,8 +137,21 @@
     return SIGMA * (t1 + t2) * (t1 * t1 + t2 * t2) / denom;
   }
 
+  function propLine(props, tEval, label) {
+    if (!props) return "";
+    const parts = [label + " at " + Number(tEval).toFixed(2) + " °C"];
+    if (props.rho != null) parts.push("rho " + Number(props.rho).toPrecision(5) + " kg/m3");
+    if (props.mu != null) parts.push("mu " + Number(props.mu).toPrecision(5) + " Pa s");
+    if (props.nu != null) parts.push("nu " + Number(props.nu).toPrecision(5) + " m2/s");
+    if (props.lambda != null) parts.push("lambda " + Number(props.lambda).toPrecision(5) + " W/mK");
+    if (props.cp != null) parts.push("cp " + Number(props.cp).toPrecision(5) + " J/kgK");
+    if (props.beta != null) parts.push("beta " + Number(props.beta).toPrecision(4) + " 1/K");
+    if (props.pr != null) parts.push("Pr " + Number(props.pr).toPrecision(4));
+    return parts.join(", ");
+  }
+
   function cargoVerticalFilm(propsBulk, propsFilm, propsWall, dT, L) {
-    if (!(Math.abs(dT) > 1e-9)) return { ok: true, h: 0, nu: 0, ra: 0, source: "equal temperature" };
+    if (!(Math.abs(dT) > 1e-9)) return { ok: true, h: 0, nu: 0, ra: 0, source: "equal temperature", formula: "equal temperature", page: "" };
     const raFilm = rayleigh(propsFilm, dT, L);
     const raBulk = rayleigh({
       beta: propsBulk.beta,
@@ -147,17 +160,80 @@
     }, dT, L);
     if (raBulk > 1e4 && raBulk < 1e9 && propsBulk.nu > 0 && propsWall.nu > 0) {
       const nu = 0.662 * Math.pow(raBulk, 0.25) * Math.pow(propsBulk.nu / propsWall.nu, 0.21);
-      return { ok: true, h: nu * propsFilm.lambda / L, nu: nu, ra: raBulk, source: "Akagi 1966 Eq. 7" };
+      return {
+        ok: true, h: nu * propsFilm.lambda / L, nu: nu, ra: raBulk,
+        formula: "Nu = 0.662 (Gr Pr)^0.25 (nu_bulk / nu_wall)^0.21",
+        source: "Akagi 1966, cooled tank wall, Eq. 7. Stated range Gr Pr about 10^4 to 10^9. Properties other than the viscosity ratio at the film temperature.",
+        page: "Akagi 1966 Eq. 7",
+        range: "10^4 < Ra_bulk < 10^9"
+      };
     }
     if (raFilm > 0 && raFilm < 1e8) {
       const nu = 0.652 * Math.pow(raFilm, 0.25);
-      return { ok: true, h: nu * propsFilm.lambda / L, nu: nu, ra: raFilm, source: "TNO 86 M Eq. 1, laminar vertical" };
+      return {
+        ok: true, h: nu * propsFilm.lambda / L, nu: nu, ra: raFilm,
+        formula: "Nu = 0.652 Ra^0.25",
+        source: "TNO 86 M Eq. 1, laminar vertical. Used only for Ra_film < 10^8, and only when Akagi Eq. 7 is outside its bulk Rayleigh range.",
+        page: "TNO 86 M Eq. 1",
+        range: "Ra_film < 10^8"
+      };
     }
     if (raFilm >= 1e8) {
       const nu = 0.129 * Math.pow(raFilm, 1 / 3);
-      return { ok: true, h: nu * propsFilm.lambda / L, nu: nu, ra: raFilm, source: "TNO 86 M Eq. 2, turbulent vertical" };
+      return {
+        ok: true, h: nu * propsFilm.lambda / L, nu: nu, ra: raFilm,
+        formula: "Nu = 0.129 Ra^(1/3)",
+        source: "TNO 86 M Eq. 2, turbulent vertical. Used for Ra_film >= 10^8 when Akagi Eq. 7 is outside its bulk Rayleigh range.",
+        page: "TNO 86 M Eq. 2",
+        range: "Ra_film >= 10^8"
+      };
     }
     return { ok: false, reason: "Cargo-side Rayleigh number could not be formed." };
+  }
+
+  const SHARQAWY_RANGE = "Sharqawy, Lienhard and Zubair, Desalination and Water Treatment 16 (2010) 354–380. Density Eq. (8): 0 < t < 180 °C and 0 < S < 0.16 kg/kg. Specific heat Eq. (9): 273.15 < T < 453.15 K and 0 < S < 180 g/kg. Thermal conductivity Eq. (13): 0 < t < 180 °C and 0 < S < 160 g/kg. Viscosity Eq. (22): 0 < t < 180 °C and 0 < S < 0.15 kg/kg. The calculation uses the intersection of the equations actually evaluated: 0 < temperature < 180 °C and 0 < salinity < 150 g/kg.";
+
+  function sharqawyStop(tSea, salinity, tFilm) {
+    if (!Number.isFinite(tSea) || !(tSea > 0 && tSea < 180)) {
+      return "Entered seawater temperature " + tSea + " °C is outside the cited Sharqawy range. " + SHARQAWY_RANGE;
+    }
+    if (!Number.isFinite(salinity) || !(salinity > 0 && salinity < 150)) {
+      return "Entered salinity " + salinity + " g/kg is outside the cited Sharqawy range. " + SHARQAWY_RANGE;
+    }
+    if (tFilm != null && !(tFilm > 0 && tFilm < 180)) {
+      return "Seawater film temperature " + Number(tFilm).toFixed(2) + " °C is outside the cited Sharqawy range. " + SHARQAWY_RANGE;
+    }
+    return null;
+  }
+
+  function flatPlateWind(re, pr) {
+    if (!(pr > 0.6)) {
+      return { ok: false, reason: "Air Prandtl number " + pr.toPrecision(4) + " is not above 0.60. Cengel Chapter 7 Eq. 7-19 states the laminar flat-plate relation for Pr > 0.60. Eqs. 7-22 and 7-24 state 0.6 ≤ Pr ≤ 60." };
+    }
+    if (re > 0 && re < 5e5) {
+      return {
+        ok: true,
+        nu: 0.664 * Math.pow(re, 0.5) * Math.pow(pr, 1 / 3),
+        formula: "Nu = 0.664 Re_L^0.5 Pr^(1/3)",
+        source: "Cengel, Heat and Mass Transfer: A Practical Approach, Chapter 7, printed p. 374, Eq. 7-21, average laminar flat plate, Re_L < 5×10^5. The local laminar relation Eq. 7-19 is stated for Pr > 0.60. Properties at the film temperature, Chapter 7 printed p. 371.",
+        page: "Cengel Chapter 7, printed p. 374, Eq. 7-21",
+        range: "Re_L < 5×10^5 and Pr > 0.60"
+      };
+    }
+    if (re >= 5e5 && re <= 1e7 && pr >= 0.6 && pr <= 60) {
+      return {
+        ok: true,
+        nu: (0.037 * Math.pow(re, 0.8) - 871) * Math.pow(pr, 1 / 3),
+        formula: "Nu = (0.037 Re_L^0.8 − 871) Pr^(1/3)",
+        source: "Cengel, Heat and Mass Transfer: A Practical Approach, Chapter 7, printed p. 374, Eq. 7-24, combined laminar and turbulent flat plate, critical Reynolds number 5×10^5, 0.6 ≤ Pr ≤ 60 and 5×10^5 ≤ Re_L ≤ 10^7. Properties at the film temperature, printed p. 371. Radiation is not included in this convection coefficient.",
+        page: "Cengel Chapter 7, printed p. 374, Eq. 7-24",
+        range: "5×10^5 ≤ Re_L ≤ 10^7 and 0.6 ≤ Pr ≤ 60"
+      };
+    }
+    return {
+      ok: false,
+      reason: "Flat-plate Reynolds number " + re.toExponential(3) + " and Prandtl number " + pr.toPrecision(4) + " are outside the sourced Cengel ranges: Eq. 7-21 for Re_L < 5×10^5, and Eq. 7-24 for 5×10^5 ≤ Re_L ≤ 10^7 and 0.6 ≤ Pr ≤ 60. No coefficient was extended past the stated range."
+    };
   }
 
   function filmPropsCargo(id, tFilm, tBulk, tWall, overrides) {
@@ -173,20 +249,63 @@
     return { ok: true, film: film, bulk: bulk, wall: wall };
   }
 
-  function outerH(kind, orientation, tWall, tAmb, L, salinity) {
-    if (Math.abs(tWall - tAmb) < 1e-9) return { ok: true, h: 0, source: "equal temperature" };
+  function outerH(kind, orientation, tWall, tAmb, L, salinity, wind) {
+    if (Math.abs(tWall - tAmb) < 1e-9) return { ok: true, h: 0, source: "equal temperature", formula: "equal temperature", evalT: tAmb, propsText: "" };
     const tf = 0.5 * (tWall + tAmb);
-    if (kind === "sea" && (tf <= 0 || tf >= 180 || salinity <= 0 || salinity >= 160)) {
-      return { ok: false, reason: "Seawater properties are outside the Sharqawy range." };
+    if (kind === "sea") {
+      const stop = sharqawyStop(tAmb, salinity, tf);
+      if (stop) return { ok: false, reason: stop };
+    }
+    if (kind === "air" && (tf < AIR_TABLE[0].t || tf > AIR_TABLE[AIR_TABLE.length - 1].t)) {
+      return { ok: false, reason: "Air film temperature " + tf.toFixed(2) + " °C is outside the dry-air table −23.15 to 101.85 °C (Engineering ToolBox, 1 atm, 250–375 K). The table was not extrapolated." };
     }
     const props = kind === "sea" ? seawaterProps(tf, salinity) : airProps(tf);
+    const propsText = propLine(props, tf, kind === "sea" ? "Seawater properties, Sharqawy Eqs. 8, 9, 13 and 22" : "Dry-air properties, Engineering ToolBox table");
+    if (kind === "air") {
+      if (!wind || wind.speed == null || !Number.isFinite(wind.speed)) {
+        return { ok: false, reason: "Wind speed is missing. Air-side surfaces were not calculated as still air. Enter a wind speed, or enter 0 to use still-air natural convection." };
+      }
+      if (wind.speed < 0) return { ok: false, reason: "Wind speed cannot be negative." };
+      if (wind.speed > 0) {
+        const length = wind.flowLength > 0 ? wind.flowLength : L;
+        const re = wind.speed * length / props.nu;
+        const forced = flatPlateWind(re, props.pr);
+        if (!forced.ok) return { ok: false, reason: forced.reason + " Calculated Reynolds number " + re.toExponential(3) + " at wind speed " + wind.speed + " m/s and flow length " + length.toFixed(2) + " m." };
+        return {
+          ok: true,
+          h: forced.nu * props.lambda / length,
+          re: re,
+          formula: forced.formula,
+          source: forced.source + " The entered value is wind speed, not ship-plus-wind relative speed. Ship speed was not entered. Wind direction was not entered; the flow length is the cargo-region length for the sides and deck, and the cargo breadth if an end were exposed to wind.",
+          page: forced.page,
+          range: forced.range,
+          evalT: tf,
+          propsText: propsText,
+          length: length
+        };
+      }
+    }
     const ra = rayleigh(props, tWall - tAmb, L);
     let corr;
     if (orientation === "vertical") corr = churchillChu(ra, props.pr);
     else if (orientation === "hot-up") corr = horizontalExternal(ra, true);
     else corr = horizontalExternal(ra, false);
-    if (!corr.ok) return corr;
-    return { ok: true, h: corr.nu * props.lambda / L, ra: ra, source: corr.source };
+    if (!corr.ok) {
+      corr.ra = ra;
+      corr.reason = (corr.reason || "") + " Calculated Rayleigh number " + ra.toExponential(3) + ".";
+      return corr;
+    }
+    const still = kind === "air" ? " Wind speed was entered as 0, so this air film uses still-air natural convection." : "";
+    return {
+      ok: true,
+      h: corr.nu * props.lambda / L,
+      ra: ra,
+      formula: corr.source,
+      source: corr.source + still + (kind === "sea" ? " " + SHARQAWY_RANGE : " Air properties from the Engineering ToolBox dry-air table."),
+      page: corr.source,
+      evalT: tf,
+      propsText: propsText
+    };
   }
 
   function plateR(thicknessM, lambdaSteel) {
@@ -265,11 +384,13 @@
       if (!outer.ok) return outer;
       let hGap = 0;
       let gapNote = "single wall";
+      let gapResult = null;
       if (args.gap) {
         const gap = args.gap(tInner, tOuter);
         if (!gap.ok) return gap;
         hGap = gap.h;
         gapNote = gap.note;
+        gapResult = gap;
       }
       const rCargo = cargo.h > 0 ? 1 / cargo.h : 0;
       const rIn = plateR(args.tIn, args.lambdaSteel);
@@ -294,7 +415,8 @@
         outerSource: outer.source,
         gapNote: gapNote,
         raCargo: cargo.ra,
-        raOuter: outer.ra
+        raOuter: outer.ra,
+        trace: [traceFrom(cargo, "Cargo-side film"), traceFrom(outer, "Outer film"), gapResult ? traceFrom(gapResult, "Gap") : null].filter(Boolean)
       };
       if (Math.abs(tInnerNew - tInner) < 0.02 && Math.abs(tOuterNew - tOuter) < 0.02) break;
       tInner = 0.5 * (tInner + tInnerNew);
@@ -309,7 +431,11 @@
   }
 
   function solidLayerStop(phase, tWall, tCargo) {
-    if (!phase || phase.solidBelow == null) return null;
+    if (!phase) return null;
+    if (phase.sfcUntabulated) {
+      return phase.finding + " Inner wall " + Number(tWall).toFixed(2) + " °C, cargo " + Number(tCargo).toFixed(2) + " °C. This surface was stopped. Missing: tabulated solid-fat fraction at these temperatures, solid-layer thickness, and solid conductivity.";
+    }
+    if (phase.solidBelow == null) return null;
     if (!(tCargo > phase.solidBelow)) {
       return "Cargo temperature is not above the sourced " + phase.solidBelowName + ". A liquid calculation was not applied.";
     }
@@ -317,6 +443,22 @@
       return "A solid layer is indicated because the inner wall is below the sourced " + phase.solidBelowName + ". Layer thickness is missing, so this surface was stopped. Solid conductivity was not used to invent a thickness.";
     }
     return null;
+  }
+
+  function traceFrom(part, role) {
+    if (!part) return null;
+    return {
+      role: role,
+      formula: part.formula || part.source || "",
+      source: part.source || "",
+      page: part.page || "",
+      range: part.range || "",
+      evalT: part.evalT,
+      propsText: part.propsText || "",
+      ra: part.ra,
+      re: part.re,
+      h: part.h
+    };
   }
 
   function calculate(input) {
@@ -333,9 +475,12 @@
     const emissivity = num(input.emissivity, NaN);
     const coilDistanceMm = num(input.coilDistanceMm, 200);
     const overrides = input.overrides || {};
+    const tFwd = num(input.tFwd, NaN);
+    const tAft = num(input.tAft, NaN);
+    const windSpeed = input.windSpeed === "" || input.windSpeed == null ? NaN : num(input.windSpeed, NaN);
     const warnings = [];
     const missing = [];
-    const phase = Cargoes.phaseOf(cargoId);
+    const phase = Cargoes.phaseOf(cargoId, overrides);
 
     if (!Number.isFinite(draft)) missing.push("draft");
     if (!Number.isFinite(tAir)) missing.push("air temperature");
@@ -344,7 +489,9 @@
     if (!Number.isFinite(tCargo)) missing.push("cargo temperature");
 
     const tempsEqual = Number.isFinite(tCargo) && Number.isFinite(tAir) && Number.isFinite(tSea)
-      && Math.abs(tCargo - tAir) < 1e-9 && Math.abs(tCargo - tSea) < 1e-9;
+      && Number.isFinite(tFwd) && Number.isFinite(tAft)
+      && Math.abs(tCargo - tAir) < 1e-9 && Math.abs(tCargo - tSea) < 1e-9
+      && Math.abs(tCargo - tFwd) < 1e-9 && Math.abs(tCargo - tAft) < 1e-9;
 
     const areas = model ? areasFromModel(model, Number.isFinite(draft) ? draft : 0, fill) : null;
     const env = model ? model.envelope : null;
@@ -370,7 +517,7 @@
         totalKw: 0,
         partialKw: 0,
         areas: areas,
-        warnings: ["Cargo, air, and sea temperatures are equal; heat loss is zero."],
+        warnings: ["Cargo, air, sea, and both compartment air temperatures are equal; heat loss is zero."],
         phaseFinding: phase ? phase.finding : "",
         missing: []
       };
@@ -406,7 +553,7 @@
       const why = (bulkProps.missing && bulkProps.missing.join(", ")) || bulkProps.reason || "cargo properties";
       return blockedResult("Cargo properties could not be evaluated: " + why + ".");
     }
-    if (phase && phase.solidBelow != null && !(tCargo > phase.solidBelow) && (phase.kind === "solid fat" || phase.kind === "freezing")) {
+    if (phase && !phase.sfcUntabulated && phase.solidBelow != null && !(tCargo > phase.solidBelow) && (phase.kind === "solid fat" || phase.kind === "freezing")) {
       return blockedResult("Cargo temperature is not above the sourced " + phase.solidBelowName + ". " + phase.finding);
     }
 
@@ -426,7 +573,16 @@
       const tFilm = 0.5 * (tCargo + tWall);
       const packed = filmPropsCargo(cargoId, tFilm, tCargo, tWall, overrides);
       if (!packed.ok) return { ok: false, reason: packed.reason || (packed.missing && packed.missing.join(", ")) || "Cargo properties could not be evaluated at the film temperature." };
-      return cargoVerticalFilm(packed.bulk, packed.film, packed.wall, tCargo - tWall, length);
+      const film = cargoVerticalFilm(packed.bulk, packed.film, packed.wall, tCargo - tWall, length);
+      if (!film.ok) return film;
+      film.evalT = tFilm;
+      film.propsText = [
+        propLine(packed.film, tFilm, "Cargo film properties"),
+        propLine(packed.bulk, tCargo, "Cargo bulk properties"),
+        propLine(packed.wall, tWall, "Cargo wall properties"),
+        packed.film.source || (packed.film.notes && packed.film.notes[0]) || ""
+      ].filter(Boolean).join(". ");
+      return film;
     }
 
     function cargoHorizontal(tWall, length) {
@@ -438,32 +594,52 @@
       // Deck underside is a cold surface facing down, so the cargo sees the lower surface of a cold plate.
       const corr = horizontalExternal(ra, true);
       if (!corr.ok) {
-        return { ok: false, reason: "Deck cargo-side horizontal liquid film: " + corr.reason + " McAdams horizontal-plate correlations were opened, but their stated Rayleigh range does not cover this deck condition. TNO 86 M also notes that tank horizontal walls impede free end flow." };
+        return { ok: false, reason: "Deck cargo-side horizontal liquid film: " + corr.reason + " Calculated Rayleigh number " + ra.toExponential(3) + ". McAdams horizontal-plate correlations were opened, but their stated Rayleigh range does not cover this deck condition. TNO 86 M also notes that tank horizontal walls impede free end flow." };
       }
-      return { ok: true, h: corr.nu * packed.film.lambda / length, ra: ra, source: corr.source + ". TNO 86 M notes that tank horizontal walls impede free end flow, so this external-plate correlation is an approximation." };
+      return {
+        ok: true,
+        h: corr.nu * packed.film.lambda / length,
+        ra: ra,
+        formula: corr.source,
+        source: corr.source + ". TNO 86 M notes that tank horizontal walls impede free end flow, so this external-plate correlation is an approximation.",
+        page: corr.source,
+        evalT: tFilm,
+        propsText: propLine(packed.film, tFilm, "Cargo film properties") + ". " + (packed.film.source || "")
+      };
     }
 
     function wingGap(tHotPlate, tColdPlate, area) {
-      const air = airProps(0.5 * (tHotPlate + tColdPlate));
+      const tEval = 0.5 * (tHotPlate + tColdPlate);
+      const air = airProps(tEval);
       const gap = env.wingWidth;
       const aspect = env.cargoHeight / gap;
       const ra = rayleigh(air, tHotPlate - tColdPlate, gap);
       let conv;
       if (!(Math.abs(tHotPlate - tColdPlate) > 1e-9)) conv = { ok: true, nu: 1, source: "equal wall temperature" };
       else conv = cavityVertical(Math.max(ra, 1e-12), air.pr, aspect);
-      if (!conv.ok) return conv;
+      if (!conv.ok) {
+        conv.reason = (conv.reason || "Vertical cavity stopped.") + " Calculated Rayleigh number " + ra.toExponential(3) + ", aspect ratio H/B " + aspect.toFixed(2) + ".";
+        return conv;
+      }
       const hConv = conv.nu * air.lambda / gap;
       const hRad = radiationH(tHotPlate, tColdPlate, emissivity);
       const hBridge = spanningBridgeH(members, ["wingStringers", "webFrames"], area, gap, lambdaSteel);
       return {
         ok: true,
         h: hConv + hRad + hBridge,
+        formula: conv.source,
+        source: conv.source + "; radiation h = sigma (T1+T2)(T1^2+T2^2) / (1/eps+1/eps-1), Pachis Eq. 3.3, emissivity " + emissivity + "; bridge only for members that close the gap. A wing fin model and a shape factor were not both added.",
+        page: conv.source,
+        evalT: tEval,
+        ra: ra,
+        propsText: propLine(air, tEval, "Wing-tank air properties") + ". Radiation uses the two plate temperatures and painted-steel emissivity " + emissivity + ".",
         note: conv.source + "; radiation Pachis Eq. 3.3; bridge only for members that close the gap. A wing fin model and a shape factor were not both added."
       };
     }
 
     function dbGap(tHotPlate, tColdPlate, area) {
-      const air = airProps(0.5 * (tHotPlate + tColdPlate));
+      const tEval = 0.5 * (tHotPlate + tColdPlate);
+      const air = airProps(tEval);
       const gap = env.dbHeight;
       let conv;
       if (!(Math.abs(tHotPlate - tColdPlate) > 1e-9) || tHotPlate >= tColdPlate) {
@@ -473,11 +649,23 @@
         conv = hollands(ra);
         if (!conv.ok) conv = cavityHorizontalHeatedBelow(ra, air.pr);
       }
-      if (!conv.ok) return conv;
+      if (!conv.ok) {
+        conv.reason = (conv.reason || "Double-bottom cavity stopped.") + " Calculated Rayleigh number is outside the sourced cavity range.";
+        return conv;
+      }
       const hConv = conv.nu * air.lambda / gap;
       const hRad = radiationH(tHotPlate, tColdPlate, emissivity);
       const hBridge = spanningBridgeH(members, ["deepFloors", "girders"], area, gap, lambdaSteel);
-      return { ok: true, h: hConv + hRad + hBridge, note: conv.source + "; empty double-bottom radiation is included; bridge is limited to deep floors and girders that close the gap." };
+      return {
+        ok: true,
+        h: hConv + hRad + hBridge,
+        formula: conv.source,
+        source: conv.source + "; empty double-bottom radiation is included, Pachis Eq. 3.3; bridge is limited to deep floors and girders that close the gap.",
+        page: conv.source,
+        evalT: tEval,
+        propsText: propLine(air, tEval, "Double-bottom air properties") + ". Emissivity " + emissivity + ".",
+        note: conv.source + "; empty double-bottom radiation is included; bridge is limited to deep floors and girders that close the gap."
+      };
     }
 
     function finishSurface(row, phaseStop) {
@@ -488,7 +676,9 @@
         row.phase = phaseStop;
         return false;
       }
-      if (phase && phase.kind === "wax") {
+      if (phase && phase.sfcUntabulated) {
+        row.phase = phase.finding;
+      } else if (phase && phase.kind === "wax") {
         row.phase = "Inner wall " + row.tInner.toFixed(2) + " °C is above the sourced pour point. Wax appearance temperature was not found. Pour point is not WAT, so absence of a wax layer is not claimed. A solid layer was not applied because its thickness was not sourced.";
       } else if (phase && phase.solidBelow != null) {
         row.phase = "No solid layer on this surface. Inner wall " + row.tInner.toFixed(2) + " °C is not below " + phase.solidBelowName + ".";
@@ -512,17 +702,18 @@
         cargoH: function (tWall) { return cargoVertical(tWall, patch.length); },
         gap: function (a, b) { return wingGap(a, b, patch.area); },
         outerH: function (tWall) {
-          return outerH(wet ? "sea" : "air", "vertical", tWall, wet ? tSea : tAir, patch.length, salinity);
+          return outerH(wet ? "sea" : "air", "vertical", tWall, wet ? tSea : tAir, patch.length, salinity, { speed: windSpeed, flowLength: env.L });
         }
       });
       if (!solved || !solved.ok) {
-        addSurface({ id: id, label: label, area: patch.area, qKw: null, status: "stopped", reason: solved && solved.reason ? solved.reason : "could not be solved", wet: wet });
+        addSurface({ id: id, label: label, area: patch.area, qKw: null, status: "stopped", reason: (solved && solved.reason ? solved.reason : "could not be solved") + (phase && phase.sfcUntabulated ? " " + phase.finding : ""), wet: wet });
         return false;
       }
       const row = {
         id: id, label: label, area: patch.area, qKw: solved.qFlux * patch.area / 1000, U: solved.U,
         tInner: solved.tInner, tOuter: solved.tOuter, status: "calculated", wet: wet,
-        sources: [solved.cargoSource, solved.outerSource, solved.gapNote]
+        sources: [solved.cargoSource, solved.outerSource, solved.gapNote],
+        trace: solved.trace
       };
       const ok = finishSurface(row, solidLayerStop(phase, solved.tInner, tCargo));
       addSurface(row);
@@ -554,18 +745,18 @@
         tOut: tOutBot,
         lambdaSteel: lambdaSteel,
         cargoH: function () {
-          return { ok: true, h: lambdaCargo / stagnantM, source: "TNO 86 M printed p. 9, stagnant layer about 3/4 of coil-to-bottom distance, alpha ≈ lambda/delta", ra: 0 };
+          return { ok: true, h: lambdaCargo / stagnantM, formula: "h = lambda / delta", source: "TNO 86 M printed p. 9, stagnant layer about 3/4 of coil-to-bottom distance, alpha ≈ lambda/delta", page: "TNO 86 M printed p. 9", ra: 0, evalT: tCargo, propsText: "Cargo lambda " + lambdaCargo + " W/mK at cargo temperature " + tCargo + " °C. Stagnant layer " + (stagnantM * 1000).toFixed(1) + " mm." };
         },
         gap: function (a, b) { return dbGap(a, b, areas.bottom.area); },
         outerH: function (tWall) {
-          return outerH(areas.bottom.wet ? "sea" : "air", "hot-down", tWall, areas.bottom.wet ? tSea : tAir, areas.bottom.length, salinity);
+          return outerH(areas.bottom.wet ? "sea" : "air", "hot-down", tWall, areas.bottom.wet ? tSea : tAir, areas.bottom.length, salinity, { speed: windSpeed, flowLength: env.L });
         }
       });
       if (!solved || !solved.ok) {
-        addSurface({ id: "bottom", label: "Bottom", area: areas.bottom.area, qKw: null, status: "stopped", reason: solved && solved.reason });
+        addSurface({ id: "bottom", label: "Bottom", area: areas.bottom.area, qKw: null, status: "stopped", reason: (solved && solved.reason ? solved.reason : "could not be solved") + (phase && phase.sfcUntabulated ? " " + phase.finding : "") });
         allOk = false;
       } else {
-        const row = { id: "bottom", label: "Bottom", area: areas.bottom.area, qKw: solved.qFlux * areas.bottom.area / 1000, U: solved.U, status: "calculated", tInner: solved.tInner, tOuter: solved.tOuter, sources: [solved.cargoSource, solved.outerSource, solved.gapNote] };
+        const row = { id: "bottom", label: "Bottom", area: areas.bottom.area, qKw: solved.qFlux * areas.bottom.area / 1000, U: solved.U, status: "calculated", tInner: solved.tInner, tOuter: solved.tOuter, sources: [solved.cargoSource, solved.outerSource, solved.gapNote], trace: solved.trace };
         allOk = finishSurface(row, solidLayerStop(phase, solved.tInner, tCargo)) && allOk;
         addSurface(row);
       }
@@ -579,13 +770,13 @@
         tOut: 0,
         lambdaSteel: lambdaSteel,
         cargoH: function (tWall) { return cargoHorizontal(tWall, areas.deck.length); },
-        outerH: function (tWall) { return outerH("air", "hot-up", tWall, tAir, areas.deck.length, salinity); }
+        outerH: function (tWall) { return outerH("air", "hot-up", tWall, tAir, areas.deck.length, salinity, { speed: windSpeed, flowLength: env.L }); }
       });
       if (!solved || !solved.ok) {
-        addSurface({ id: "deck", label: "Deck", area: areas.deck.area, qKw: null, status: "stopped", reason: solved && solved.reason });
+        addSurface({ id: "deck", label: "Deck", area: areas.deck.area, qKw: null, status: "stopped", reason: (solved && solved.reason ? solved.reason : "could not be solved") + (phase && phase.sfcUntabulated ? " " + phase.finding : "") });
         allOk = false;
       } else {
-        const row = { id: "deck", label: "Deck", area: areas.deck.area, qKw: solved.qFlux * areas.deck.area / 1000, U: solved.U, status: "calculated", tInner: solved.tInner, tOuter: solved.tOuter, sources: [solved.cargoSource, solved.outerSource] };
+        const row = { id: "deck", label: "Deck", area: areas.deck.area, qKw: solved.qFlux * areas.deck.area / 1000, U: solved.U, status: "calculated", tInner: solved.tInner, tOuter: solved.tOuter, sources: [solved.cargoSource, solved.outerSource], trace: solved.trace };
         allOk = finishSurface(row, solidLayerStop(phase, solved.tInner, tCargo)) && allOk;
         addSurface(row);
       }
@@ -594,81 +785,86 @@
       allOk = false;
     }
 
-    function endSurface(id, label, lengthComp) {
-      if (!(lengthComp > 0)) {
-        addSurface({ id: id, label: label, area: areas.forward.area, qKw: null, status: "stopped", reason: "Compartment length is missing." });
+    function endSurface(id, label, tComp) {
+      const areaBulk = areas.forward.area;
+      if (!Number.isFinite(tComp)) {
+        addSurface({
+          id: id,
+          label: label,
+          area: areaBulk,
+          qKw: null,
+          status: "stopped",
+          reason: "The " + (id === "forward" ? "forward" : "aft") + " compartment air temperature is missing. A compartment air temperature was not invented."
+        });
         allOk = false;
         return;
       }
-      const areaBulk = areas.forward.area;
-      let tComp = 0.5 * (tCargo + 0.5 * (tAir + tSea));
-      let tBulkWall = 0.5 * (tCargo + tComp);
-      let tEndInner = tComp;
-      let lastQ = null;
-      let fail = null;
-      for (let i = 0; i < 40; i += 1) {
-        const cargoFilm = cargoVertical(tBulkWall, areas.forward.length);
-        if (!cargoFilm.ok) { fail = cargoFilm.reason; break; }
-        const air = airProps(0.5 * (tBulkWall + tEndInner));
-        const aspect = env.D / lengthComp;
-        const ra = rayleigh(air, tBulkWall - tEndInner, lengthComp);
-        const conv = cavityVertical(Math.max(ra, 1e-12), air.pr, aspect);
-        if (!conv.ok) { fail = conv.reason; break; }
-        const hGap = conv.nu * air.lambda / lengthComp + radiationH(tBulkWall, tEndInner, emissivity);
-        const wet = areas.endOuterWet;
-        const dry = areas.endOuterDry;
-        let qOut = 0;
-        if (wet.area > 1e-9) {
-          const outerWet = outerH("sea", "vertical", tComp, tSea, wet.length, salinity);
-          if (!outerWet.ok) { fail = outerWet.reason; break; }
-          const rWet = plateR(tEnd, lambdaSteel) + (outerWet.h > 0 ? 1 / outerWet.h : 0);
-          qOut += wet.area * (tEndInner - tSea) / Math.max(rWet, 1e-12);
+      const solved = solveSeries({
+        tHot: tCargo,
+        tCold: tComp,
+        tIn: tBulk,
+        tOut: 0,
+        lambdaSteel: lambdaSteel,
+        cargoH: function (tWall) { return cargoVertical(tWall, areas.forward.length); },
+        outerH: function (tWall) {
+          if (Math.abs(tWall - tComp) < 1e-9) return { ok: true, h: 0, source: "equal temperature", formula: "equal temperature" };
+          const tf = 0.5 * (tWall + tComp);
+          if (tf < AIR_TABLE[0].t || tf > AIR_TABLE[AIR_TABLE.length - 1].t) {
+            return { ok: false, reason: "Compartment air film temperature " + tf.toFixed(2) + " °C is outside the dry-air table." };
+          }
+          const air = airProps(tf);
+          const ra = rayleigh(air, tWall - tComp, areas.forward.length);
+          const corr = churchillChu(ra, air.pr);
+          if (!corr.ok) {
+            corr.reason = corr.reason + " Calculated Rayleigh number " + ra.toExponential(3) + ".";
+            return corr;
+          }
+          return {
+            ok: true,
+            h: corr.nu * air.lambda / areas.forward.length,
+            ra: ra,
+            formula: "Nu = [0.825 + 0.387 Ra^(1/6) / (1 + (0.492/Pr)^(9/16))^(8/27)]^2",
+            source: corr.source + ". Compartment air is treated as still air at the entered compartment temperature. Wind speed is not applied inside the compartment. Bulkhead members stay on the compartment side. No sourced fin coefficient was applied to those members. Radiation to unentered compartment wall temperatures was not added.",
+            page: "Churchill and Chu 1975; Incropera Eq. 9.26",
+            evalT: tf,
+            propsText: propLine(air, tf, "Compartment-air film properties")
+          };
         }
-        if (dry.area > 1e-9) {
-          const outerDry = outerH("air", "vertical", tComp, tAir, dry.length, salinity);
-          if (!outerDry.ok) { fail = outerDry.reason; break; }
-          const rDry = plateR(tEnd, lambdaSteel) + (outerDry.h > 0 ? 1 / outerDry.h : 0);
-          qOut += dry.area * (tEndInner - tAir) / Math.max(rDry, 1e-12);
-        }
-        const rIn = 1 / cargoFilm.h + plateR(tBulk, lambdaSteel) + 1 / hGap;
-        const qIn = areaBulk * (tCargo - tEndInner) / rIn;
-        lastQ = qIn;
-        const tBulkNew = tCargo - (qIn / areaBulk) / cargoFilm.h;
-        const tEndNew = tBulkNew - (qIn / areaBulk) * (plateR(tBulk, lambdaSteel) + 1 / hGap);
-        const tCompNew = 0.5 * (tBulkNew + tEndNew);
-        if (Math.abs(qIn - qOut) < 1 && Math.abs(tBulkNew - tBulkWall) < 0.03) {
-          tBulkWall = tBulkNew;
-          tEndInner = tEndNew;
-          tComp = tCompNew;
-          lastQ = 0.5 * (qIn + qOut);
-          break;
-        }
-        tBulkWall = 0.5 * (tBulkWall + tBulkNew);
-        tEndInner = 0.5 * (tEndInner + tEndNew);
-        tComp = 0.5 * (tComp + tCompNew);
-        lastQ = qIn;
-      }
-      if (fail || lastQ == null) {
-        addSurface({ id: id, label: label, area: areaBulk, qKw: null, status: "stopped", reason: fail || "compartment balance could not be closed" });
+      });
+      if (!solved || !solved.ok) {
+        addSurface({ id: id, label: label, area: areaBulk, qKw: null, status: "stopped", reason: (solved && solved.reason ? solved.reason : "bulkhead could not be solved") + (phase && phase.sfcUntabulated ? " " + phase.finding : "") });
         allOk = false;
         return;
       }
       const row = {
-        id: id, label: label, area: areaBulk, qKw: lastQ / 1000, status: "calculated", tCavity: tComp, tInner: tBulkWall,
-        sources: ["Cargo-side vertical film", "compartment Catton cavity and radiation", "outer end split by draft into seawater and air"]
+        id: id,
+        label: label,
+        area: areaBulk,
+        qKw: solved.qFlux * areaBulk / 1000,
+        U: solved.U,
+        status: "calculated",
+        tCavity: tComp,
+        tInner: solved.tInner,
+        tOuter: solved.tOuter,
+        sources: [solved.cargoSource, solved.outerSource, "Entered compartment air temperature " + tComp + " °C. Compartment length " + (id === "forward" ? env.fwdLength : env.aftLength) + " m was not used to invent an air temperature."],
+        trace: solved.trace
       };
-      allOk = finishSurface(row, solidLayerStop(phase, tBulkWall, tCargo)) && allOk;
+      allOk = finishSurface(row, solidLayerStop(phase, solved.tInner, tCargo)) && allOk;
       addSurface(row);
     }
 
-    endSurface("forward", "Forward bulkhead / forward compartment", env.fwdLength);
-    endSurface("aft", "Aft bulkhead / aft compartment", env.aftLength);
+    endSurface("forward", "Forward bulkhead / forward compartment", tFwd);
+    endSurface("aft", "Aft bulkhead / aft compartment", tAft);
 
     const known = surfaces.filter(function (s) { return Number.isFinite(s.qKw); });
     const sum = known.reduce(function (acc, s) { return acc + s.qKw; }, 0);
     if (bulkProps.notes) warnings.push.apply(warnings, bulkProps.notes);
     if (phase) warnings.push(phase.finding);
-    warnings.push("Ship speed and wind were not entered; the outer film is natural convection.");
+    if (!Number.isFinite(windSpeed)) warnings.push("Wind speed is missing. Air-side outer films were not calculated as still air.");
+    else if (windSpeed === 0) warnings.push("Wind speed was entered as 0 m/s. Air-side outer films use still-air natural convection. The entered value is wind speed, not ship-plus-wind relative speed.");
+    else warnings.push("Entered wind speed " + windSpeed + " m/s is wind speed, not ship-plus-wind relative speed. Ship speed was not entered. Air-side outer films use the Cengel flat-plate forced-convection correlation only inside its stated Reynolds and Prandtl range.");
+    warnings.push("Seawater-side outer films remain natural convection. Ship speed was not entered, so a seawater forced-convection speed was not invented.");
+    warnings.push("Cargo, air, and seawater properties used in a film are evaluated at the film temperature. Garcia Rojas, Coimbra and Telis-Romero, International Journal of Food Properties 16 (2013) 1620–1629, Tables 2–5, soybean oil: dynamic viscosity 28.001 and 14.997 mPa·s and conductivity 0.154 and 0.155 W/mK at 40 and 60 °C. The user calculated Prandtl numbers 356 and 197. Soybean oil was not added to the cargo list. The finding is recorded only as a reason to keep film-temperature properties.");
     warnings.push("Wing tanks and the double bottom are empty.");
     warnings.push("Coil-to-bottom distance " + coilDistanceMm + " mm. Stagnant layer " + (stagnantM * 1000).toFixed(1) + " mm, taken as 3/4 of that distance (TNO 86 M printed p. 9).");
     warnings.push("Steel conductivity is the provisional editable default 52 W/mK (Pachis 2018 p. 38).");

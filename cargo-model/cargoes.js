@@ -12,7 +12,7 @@
     { id: "diethanolamine", label: "Diethanolamine", unloading: 40, voyage: 35 },
     { id: "propylene-glycol", label: "Propylene glycol", unloading: 35, voyage: 30 },
     { id: "creosote", label: "Creosote", unloading: 35, voyage: 35 },
-    { id: "molasses", label: "Molasses", unloading: 40, voyage: 25 },
+    { id: "molasses", label: "Molasses", unloading: 40, voyage: 37 },
     { id: "sodium-hydroxide", label: "Sodium hydroxide, 35%", unloading: 25, voyage: 20 },
     { id: "crude-oil", label: "Crude oil", unloading: 55, voyage: 45 },
     { id: "hfo", label: "Heavy fuel oil (HFO)", unloading: 60, voyage: 50 }
@@ -140,7 +140,7 @@
         { t: 50.1, rho: 1374.5, mu: 372.9 },
         { t: 50.3, rho: 1374.4, mu: 364.2 }
       ],
-      source: "Olbrich, The Molasses, Berlin 1963, Table 41, Molasses I, 78.4 Brix beet molasses. Specific gravity treated as density in kg/m3 = SG × 1000. HeatlossTNO viscosity 300 cS at 40 °C is a different sample and was not mixed in. The voyage default 25 °C is below this table."
+      source: "Olbrich, The Molasses, Berlin 1963, Table 41, Molasses I, 78.4 Brix beet molasses. Specific gravity treated as density in kg/m3 = SG × 1000. This table is one beet sample. It is not a curve for cane molasses and not a curve for every Brix. HeatlossTNO viscosity 300 cS at 40 °C is a different sample and was not mixed in."
     },
     "sodium-hydroxide": {
       rows: [
@@ -165,9 +165,8 @@
     },
     "palm-oil": {
       kind: "solid fat",
-      finding: "DGF slip melting point of neutralized, bleached, and RBD palm oil is 33–39 °C. Slip melting point is not a pour point. Default voyage temperature 35 °C lies inside that melting range.",
-      solidBelow: 39,
-      solidBelowName: "upper slip melting point 39 °C (DGF)",
+      finding: "Select palm oil, palm olein, or palm stearin. PORIM Bulletin 3, Tan, Ong and Oh, printed p. 23, Figure 3, gives separate slip points and separate solid-fat curves. A slip point is not complete melting. Solid-layer thickness and solid conductivity were not sourced.",
+      solidBelow: null,
       thickness: null,
       solidLambda: null
     },
@@ -211,7 +210,7 @@
     },
     molasses: {
       kind: "unknown",
-      finding: "No sourced pour point, cloud point, or freezing point for the Olbrich 78.4 Brix molasses was found. A solid layer was not applied.",
+      finding: "Molasses type and Brix are required. Framo Services, General guidelines for molasses discharge, printed pp. 1–2: voyage temperature 35–38 °C; maximum discharge temperature 40 °C. 40 °C is a maximum, not a minimum. The provisional voyage default 37 °C is inside the Framo voyage range and can be edited. No sourced pour point, cloud point, or freezing point was found. A solid layer was not applied.",
       solidBelow: null,
       thickness: null,
       solidLambda: null
@@ -364,8 +363,67 @@
     return [];
   }
 
+  const PALM_PRODUCTS = {
+    "palm-oil": {
+      id: "palm-oil",
+      label: "Palm oil",
+      slip: 35.9,
+      finding: "PORIM Bulletin 3, Tan, Ong and Oh, printed p. 23, Figure 3: palm oil slip point 35.9 °C. Palm olein is 23.0 °C and palm stearin is 51.4 °C on the same figure. Those slip points are not applied to this palm-oil choice. Figure 3 plots solid fat content against temperature; the paper does not print a solid-fat table. The palm-oil curve is still above the baseline after 35.9 °C and is drawn toward about 50 °C. Slip point is not complete melting. A tabulated solid-fat fraction, solid-layer thickness, and solid conductivity were not sourced, so a partially solid heat-loss number was not calculated."
+    },
+    "palm-olein": {
+      id: "palm-olein",
+      label: "Palm olein",
+      slip: 23.0,
+      finding: "PORIM Bulletin 3, printed p. 23, Figure 3: palm olein slip point 23.0 °C. The palm-oil slip point 35.9 °C and the palm-stearin slip point 51.4 °C are not applied to olein. Figure 3 shows a separate olein solid-fat curve. Slip point is not complete melting. Density, viscosity, expansion, solid-layer thickness, and solid conductivity of this olein were not sourced."
+    },
+    "palm-stearin": {
+      id: "palm-stearin",
+      label: "Palm stearin",
+      slip: 51.4,
+      finding: "PORIM Bulletin 3, printed p. 23, Figure 3: palm stearin slip point 51.4 °C. The palm-oil slip point 35.9 °C and the palm-olein slip point 23.0 °C are not applied to stearin. Figure 3 shows the stearin solid-fat curve still well above the baseline at 50 °C. Slip point is not complete melting. Density, viscosity, expansion, solid-layer thickness, and solid conductivity of this stearin were not sourced."
+    }
+  };
+
+  function palmProductOf(overrides) {
+    const extra = overrides || {};
+    return PALM_PRODUCTS[extra.palmProduct] || null;
+  }
+
+  function molassesGate(overrides) {
+    const extra = overrides || {};
+    const missing = [];
+    if (extra.molassesType !== "cane" && extra.molassesType !== "beet") missing.push("molasses type (cane or beet)");
+    if (!(extra.brix > 0)) missing.push("Brix");
+    if (missing.length) return missing;
+    if (extra.molassesType === "cane") {
+      missing.push("a sourced non-Newtonian natural-convection correlation for cane molasses. Polanco, Rein, White and Verret, Sugar Industry 133 (2008) 388–393, publisher abstract: cane final molasses at 40 °C, flow-behaviour index n averaging 0.76, shear-thinning. The full article PDF is subscription-only and was not opened. A Newtonian formula was not applied");
+      missing.push("a viscosity curve for the entered cane molasses and Brix");
+      return missing;
+    }
+    if (Math.abs(extra.brix - 78.4) > 0.05) {
+      missing.push("a viscosity curve and density curve for beet molasses at " + extra.brix + " Brix. The Olbrich Table 41 curve is one beet sample at 78.4 Brix and was not applied to another Brix");
+    }
+    return missing;
+  }
+
   function missingFor(id, overrides) {
     const extra = overrides || {};
+    if (id === "molasses") {
+      const gate = molassesGate(extra);
+      if (gate.length) return gate;
+    }
+    if (id === "palm-oil") {
+      const product = palmProductOf(extra);
+      if (!product) return ["palm product (palm oil, palm olein, or palm stearin)"];
+      if (product.id !== "palm-oil") {
+        return [
+          "density versus temperature of " + product.label,
+          "thermal expansion of " + product.label,
+          "viscosity versus temperature of " + product.label,
+          "tabulated solid-fat fraction, solid-layer thickness, and solid conductivity of " + product.label
+        ];
+      }
+    }
     const missing = blockedMissing(id).slice();
     const mineral = !!MINERAL[id];
     const tabulated = !!TABLES[id];
@@ -387,6 +445,10 @@
 
   function propertiesAt(id, tC, overrides) {
     const extra = overrides || {};
+    if (id === "molasses" || id === "palm-oil") {
+      const gated = missingFor(id, extra);
+      if (gated.length) return { ok: false, missing: gated, reason: gated.join("; ") };
+    }
     if (MINERAL[id] && !(extra.rho > 0 && extra.beta > 0 && extra.viscosityCs > 0)) {
       const p = mineralAt(id, tC);
       const nu = (extra.viscosityCs > 0 ? extra.viscosityCs : mineralViscosityCs(id, tC)) * 1e-6;
@@ -435,7 +497,20 @@
     };
   }
 
-  function phaseOf(id) {
+  function phaseOf(id, overrides) {
+    if (id === "palm-oil") {
+      const product = palmProductOf(overrides);
+      if (!product) return PHASE[id];
+      return {
+        kind: "solid fat",
+        finding: product.finding,
+        solidBelow: product.slip,
+        solidBelowName: product.label + " slip point " + product.slip.toFixed(1) + " °C (PORIM Bulletin 3, Figure 3). Slip point is not complete melting.",
+        thickness: null,
+        solidLambda: null,
+        sfcUntabulated: true
+      };
+    }
     return PHASE[id] || null;
   }
 
@@ -446,6 +521,7 @@
     propertiesAt: propertiesAt,
     mineralViscosityCs: mineralViscosityCs,
     phaseOf: phaseOf,
+    palmProductOf: palmProductOf,
     TABLE_I_VISCOSITY_CS: TABLE_I_VISCOSITY_CS
   };
 })(typeof window !== "undefined" ? window : globalThis);

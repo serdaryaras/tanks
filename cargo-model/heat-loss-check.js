@@ -32,11 +32,19 @@ assert(html.indexOf('id="coilDistanceMm"') >= 0 && html.indexOf('value="200"') >
 assert(html.indexOf("BS 5422") >= 0, "emissivity source must be shown");
 assert(html.indexOf("lang=\"en\"") >= 0, "heat-loss page must be English");
 
+assert(html.indexOf('id="tFwd"') >= 0 && html.indexOf('id="tAft"') >= 0, "compartment air temperatures must be inputs");
+assert(html.indexOf('id="windSpeed"') >= 0, "wind speed must be an input");
+assert(html.indexOf("not ship-plus-wind relative speed") >= 0, "wind speed must be labelled as wind speed");
+assert(html.indexOf('id="molassesType"') >= 0 && html.indexOf('id="brix"') >= 0, "molasses type and Brix must be inputs");
+assert(html.indexOf('id="palmProduct"') >= 0, "palm product must be an input");
+
 const zero = context.HeatLossEngine.calculate({
   model: model,
   draft: 4.5,
   tAir: 20,
   tSea: 20,
+  tFwd: 20,
+  tAft: 20,
   cargoId: "crude-oil",
   tCargo: 20,
   fill: 1,
@@ -63,6 +71,9 @@ const tallow = context.HeatLossEngine.calculate({
   draft: 4.5,
   tAir: 15,
   tSea: 10,
+  tFwd: 15,
+  tAft: 15,
+  windSpeed: 1,
   cargoId: "tallow",
   tCargo: 45,
   fill: 1,
@@ -80,6 +91,9 @@ const glycerol = context.HeatLossEngine.calculate({
   draft: 4.5,
   tAir: 15,
   tSea: 10,
+  tFwd: 15,
+  tAft: 15,
+  windSpeed: 1,
   cargoId: "glycerol",
   tCargo: 25,
   fill: 1,
@@ -92,28 +106,90 @@ assert(glycerol.surfaces.length > 0, "glycerol must produce surface rows");
 const glycerolSide = glycerol.surfaces.find(function (row) { return row.id === "port-dry"; });
 assert(glycerolSide && glycerolSide.status === "calculated" && glycerolSide.qKw > 0, "glycerol side must calculate");
 
-const crude = context.HeatLossEngine.calculate({
-  model: model,
-  draft: 4.5,
-  tAir: 15,
-  tSea: 10,
-  cargoId: "crude-oil",
-  tCargo: 45,
-  fill: 1,
-  emissivity: 0.9,
-  salinity: 35,
-  lambdaSteel: 52,
-  coilDistanceMm: 200
-});
+function crudeAt(extra) {
+  return context.HeatLossEngine.calculate(Object.assign({
+    model: model,
+    draft: 4.5,
+    tAir: 15,
+    tSea: 10,
+    tFwd: 15,
+    tAft: 15,
+    windSpeed: 1,
+    cargoId: "crude-oil",
+    tCargo: 45,
+    fill: 1,
+    emissivity: 0.9,
+    salinity: 35,
+    lambdaSteel: 52,
+    coilDistanceMm: 200
+  }, extra || {}));
+}
+
+const crude = crudeAt();
 assert(crude.surfaces.length > 0, "crude oil must produce surface rows");
 const side = crude.surfaces.find(function (row) { return row.id === "port-dry"; });
 assert(side && side.status === "calculated" && side.qKw > 0, "port dry surface must calculate");
+assert(side.trace && side.trace.some(function (step) { return step.formula && step.source && step.propsText; }), "a calculated surface must show formula, source, and properties");
+const wet = crude.surfaces.find(function (row) { return row.id === "port-wet"; });
+assert(wet && wet.status === "calculated", "seawater side at 10 °C must stay inside the Sharqawy range");
 const fwd = crude.surfaces.find(function (row) { return row.id === "forward"; });
-assert(fwd && fwd.status === "calculated", "forward end must calculate at the default draft");
+assert(fwd && fwd.status === "calculated", "forward end must calculate when the compartment air temperature is entered");
+assert(fwd.trace && fwd.trace.some(function (step) { return String(step.source).indexOf("entered compartment") >= 0 || String(step.source).indexOf("Compartment air") >= 0; }), "forward trace must use the entered compartment air temperature");
 assert(crude.phaseFinding.indexOf("pour point") >= 0, "crude oil must state the wax check");
 const bottom = crude.surfaces.find(function (row) { return row.id === "bottom"; });
 assert(bottom && bottom.status === "stopped", "bottom must stop when outer-film Ra is outside the sourced range");
 assert(String(bottom.reason).indexOf("Rayleigh") >= 0, "bottom stop must name the Rayleigh range");
+
+const crudeWind2 = crudeAt({ windSpeed: 2 });
+const side2 = crudeWind2.surfaces.find(function (row) { return row.id === "port-dry"; });
+assert(side2 && side2.status === "calculated" && Math.abs(side2.qKw - side.qKw) > 0.05, "air-side loss must change when wind speed changes");
+
+const noWind = crudeAt({ windSpeed: undefined });
+const dryNoWind = noWind.surfaces.find(function (row) { return row.id === "port-dry"; });
+assert(dryNoWind && dryNoWind.status === "stopped" && String(dryNoWind.reason).indexOf("Wind speed is missing") >= 0, "missing wind must stop air-side surfaces");
+
+const noFwd = crudeAt({ tFwd: undefined });
+const fwdMissing = noFwd.surfaces.find(function (row) { return row.id === "forward"; });
+assert(fwdMissing && fwdMissing.status === "stopped" && String(fwdMissing.reason).indexOf("compartment air temperature is missing") >= 0, "missing forward compartment temperature must stop that bulkhead");
+
+const seaCold = crudeAt({ tSea: 0 });
+const wetCold = seaCold.surfaces.find(function (row) { return row.id === "port-wet"; });
+assert(wetCold && wetCold.status === "stopped" && String(wetCold.reason).indexOf("0 < temperature < 180") >= 0, "sea temperature 0 °C must stop and show the Sharqawy range");
+
+const molassesBare = context.HeatLossEngine.calculate({
+  model: model, draft: 4.5, tAir: 15, tSea: 10, tFwd: 15, tAft: 15, windSpeed: 1,
+  cargoId: "molasses", tCargo: 37, fill: 1, emissivity: 0.9, salinity: 35, lambdaSteel: 52, coilDistanceMm: 200
+});
+assert(molassesBare.complete === false, "molasses must stop without type and Brix");
+assert(molassesBare.missing.join(" ").indexOf("molasses type") >= 0 && molassesBare.missing.join(" ").indexOf("Brix") >= 0, "molasses must name missing type and Brix");
+
+const cane = context.HeatLossEngine.calculate({
+  model: model, draft: 4.5, tAir: 15, tSea: 10, tFwd: 15, tAft: 15, windSpeed: 1,
+  cargoId: "molasses", tCargo: 37, fill: 1, emissivity: 0.9, salinity: 35, lambdaSteel: 52, coilDistanceMm: 200,
+  overrides: { molassesType: "cane", brix: 80 }
+});
+assert(cane.complete === false && cane.missing.join(" ").indexOf("non-Newtonian") >= 0, "cane molasses must not use a Newtonian formula");
+
+const palmOil = context.HeatLossEngine.calculate({
+  model: model, draft: 4.5, tAir: 15, tSea: 10, tFwd: 15, tAft: 15, windSpeed: 1,
+  cargoId: "palm-oil", tCargo: 50, fill: 1, emissivity: 0.9, salinity: 35, lambdaSteel: 52, coilDistanceMm: 200,
+  overrides: { palmProduct: "palm-oil" }
+});
+const olein = context.HeatLossEngine.calculate({
+  model: model, draft: 4.5, tAir: 15, tSea: 10, tFwd: 15, tAft: 15, windSpeed: 1,
+  cargoId: "palm-oil", tCargo: 50, fill: 1, emissivity: 0.9, salinity: 35, lambdaSteel: 52, coilDistanceMm: 200,
+  overrides: { palmProduct: "palm-olein" }
+});
+const stearin = context.HeatLossEngine.calculate({
+  model: model, draft: 4.5, tAir: 15, tSea: 10, tFwd: 15, tAft: 15, windSpeed: 1,
+  cargoId: "palm-oil", tCargo: 50, fill: 1, emissivity: 0.9, salinity: 35, lambdaSteel: 52, coilDistanceMm: 200,
+  overrides: { palmProduct: "palm-stearin" }
+});
+assert(palmOil.phaseFinding.indexOf("35.9") >= 0, "palm oil finding must use the palm-oil slip point");
+assert(olein.phaseFinding.indexOf("23.0") >= 0 && olein.phaseFinding.indexOf("35.9") >= 0, "olein finding must name the olein slip point and say the palm-oil slip point is not applied");
+assert(stearin.phaseFinding.indexOf("51.4") >= 0, "stearin finding must use the stearin slip point");
+assert(olein.phaseFinding !== stearin.phaseFinding, "palm product choice must change the solidification finding");
+assert(palmOil.totalKw == null && olein.totalKw == null, "palm products must not invent a tank total while solid-layer data are missing");
 
 const solids = model.solids.filter(function (s) { return s.role !== "outer" && s.role !== "inner" && s.kind !== "plate"; });
 const cargoInterior = solids.filter(function (s) {

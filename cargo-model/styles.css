@@ -418,10 +418,22 @@ th, td {
   font-weight: 600;
 }
 
-#surfaceTable td:last-child,
-#surfaceTable th:last-child {
+#surfaceTable td,
+#surfaceTable th {
   white-space: normal;
-  min-width: 9rem;
+  vertical-align: top;
+}
+
+#surfaceTable .trace {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+#surfaceTable .trace strong {
+  color: var(--text);
+  font-weight: 600;
 }
 
 @media (max-width: 900px) {

@@ -40,6 +40,37 @@
       field.value = cargo.voyage;
       field.dataset.auto = "1";
     }
+    const molasses = cargoSelect.value === "molasses";
+    const palm = cargoSelect.value === "palm-oil";
+    document.getElementById("molassesTypeWrap").classList.toggle("hidden", !molasses);
+    document.getElementById("brixWrap").classList.toggle("hidden", !molasses);
+    document.getElementById("palmProductWrap").classList.toggle("hidden", !palm);
+    const note = document.getElementById("cargoNote");
+    if (molasses) {
+      note.textContent = "Molasses voyage default 37 °C is provisional and editable. It is inside the Framo voyage range 35–38 °C (Framo Services, General guidelines for molasses discharge, pp. 1–2). 40 °C is the Framo maximum discharge temperature, not a minimum. Type and Brix are required. The Olbrich table is one beet sample at 78.4 Brix.";
+    } else if (palm) {
+      note.textContent = "Palm product is required. PORIM Bulletin 3, printed p. 23, Figure 3: slip points palm olein 23.0 °C, palm oil 35.9 °C, palm stearin 51.4 °C. A slip point is not complete melting. The palm-oil slip point is not applied to olein or stearin.";
+    } else {
+      note.textContent = "";
+    }
+  }
+
+  function traceHtml(row) {
+    if (!row.trace || !row.trace.length) return "";
+    return row.trace.map(function (step) {
+      const bits = [];
+      bits.push("<strong>" + step.role + "</strong>");
+      if (step.formula) bits.push("Formula: " + step.formula);
+      if (step.source) bits.push("Source: " + step.source);
+      if (step.page) bits.push("Page or equation: " + step.page);
+      if (step.range) bits.push("Range: " + step.range);
+      if (step.evalT != null && Number.isFinite(step.evalT)) bits.push("Evaluation temperature: " + fmt(step.evalT, 2) + " °C");
+      if (step.ra != null && Number.isFinite(step.ra)) bits.push("Rayleigh number: " + Number(step.ra).toExponential(3));
+      if (step.re != null && Number.isFinite(step.re)) bits.push("Reynolds number: " + Number(step.re).toExponential(3));
+      if (step.h != null && Number.isFinite(step.h)) bits.push("h: " + fmt(step.h, 3) + " W/m²K");
+      if (step.propsText) bits.push(step.propsText);
+      return "<div>" + bits.join("<br>") + "</div>";
+    }).join("");
   }
 
   function renderGeometry(model) {
@@ -89,12 +120,21 @@
     if (rho > 0) overrides.rho = rho;
     if (beta > 0) overrides.beta = beta;
     if (viscosityCs > 0) overrides.viscosityCs = viscosityCs;
+    if (cargoSelect.value === "molasses") {
+      overrides.molassesType = document.getElementById("molassesType").value;
+      const brix = readNumber("brix");
+      if (brix > 0) overrides.brix = brix;
+    }
+    if (cargoSelect.value === "palm-oil") overrides.palmProduct = document.getElementById("palmProduct").value;
 
     const result = HeatLossEngine.calculate({
       model: model,
       draft: draft,
       tAir: readNumber("tAir"),
       tSea: readNumber("tSea"),
+      tFwd: readNumber("tFwd"),
+      tAft: readNumber("tAft"),
+      windSpeed: readNumber("windSpeed"),
       cargoId: cargoSelect.value,
       tCargo: readNumber("tCargo"),
       fill: fill,
@@ -128,7 +168,8 @@
           const q = Number.isFinite(row.qKw) ? fmt(row.qKw, 2) : "—";
           const note = row.reason ? row.status + ": " + row.reason : row.status;
           const phase = row.phase ? " " + row.phase : "";
-          return "<tr><td>" + row.label + "</td><td>" + fmt(row.area, 1) + "</td><td>" + q + "</td><td>" + note + phase + "</td></tr>";
+          const trace = traceHtml(row);
+          return "<tr><td>" + row.label + "</td><td>" + fmt(row.area, 1) + "</td><td>" + q + "</td><td>" + note + phase + (trace ? "<div class=\"trace\">" + trace + "</div>" : "") + "</td></tr>";
         }).join("")
         + "</tbody>";
     }
@@ -150,8 +191,11 @@
   document.getElementById("tCargo").addEventListener("input", function () {
     document.getElementById("tCargo").dataset.auto = "0";
   });
-  ["draft", "tAir", "tSea", "fill", "tCargo", "rho", "beta", "viscosityCs", "coilDistanceMm", "emissivity", "lambdaSteel", "salinity"].forEach(function (id) {
+  ["draft", "tAir", "tSea", "fill", "tCargo", "tFwd", "tAft", "windSpeed", "brix", "rho", "beta", "viscosityCs", "coilDistanceMm", "emissivity", "lambdaSteel", "salinity"].forEach(function (id) {
     document.getElementById(id).addEventListener("input", calculate);
+  });
+  ["molassesType", "palmProduct"].forEach(function (id) {
+    document.getElementById(id).addEventListener("change", calculate);
   });
   document.getElementById("btnCalc").addEventListener("click", calculate);
   setCargoTemperature();
