@@ -189,6 +189,22 @@ body.view-lock {
 
 .member strong { font-size: 13px; color: var(--text); }
 
+.member.locked {
+  opacity: 0.92;
+}
+
+.member.locked input:disabled,
+.member-group input:disabled,
+.member-group select:disabled {
+  background: #e8edf2;
+  color: #5b6e82;
+  cursor: not-allowed;
+}
+
+.member-group.group-side + .member-group.group-side {
+  border-style: dashed;
+}
+
 .btn {
   display: inline-block;
   margin: 8px 8px 0 0;

@@ -215,9 +215,9 @@
       self.group.add(mesh);
     }
     addVolume(env.L * 0.98, env.cargoHeight * 0.96, env.cargoBreadth * 0.96, env.L / 2, env.dbHeight + env.cargoHeight / 2, 0, COLORS.cargo, "cargo", "hold");
-    addVolume(env.L * 0.98, env.cargoHeight * 0.96, env.wingWidth * 0.9, env.L / 2, env.dbHeight + env.cargoHeight / 2, env.cargoBreadth / 2 + env.wingWidth / 2, COLORS.wing, "wingStarboard", "hold");
-    addVolume(env.L * 0.98, env.cargoHeight * 0.96, env.wingWidth * 0.9, env.L / 2, env.dbHeight + env.cargoHeight / 2, -(env.cargoBreadth / 2 + env.wingWidth / 2), COLORS.wing, "wingPort", "hold");
-    addVolume(env.L * 0.98, env.dbHeight * 0.9, env.B * 0.96, env.L / 2, env.dbHeight / 2, 0, COLORS.db, "bottom", "db");
+    addVolume(env.L * 0.98, env.D * 0.96, env.wingWidth * 0.9, env.L / 2, env.D / 2, env.cargoBreadth / 2 + env.wingWidth / 2, COLORS.wing, "wingStarboard", "hold");
+    addVolume(env.L * 0.98, env.D * 0.96, env.wingWidth * 0.9, env.L / 2, env.D / 2, -(env.cargoBreadth / 2 + env.wingWidth / 2), COLORS.wing, "wingPort", "hold");
+    addVolume(env.L * 0.98, env.dbHeight * 0.9, env.cargoBreadth * 0.96, env.L / 2, env.dbHeight / 2, 0, COLORS.db, "bottom", "db");
 
     this.applyVisibility();
     this._updateCamera();

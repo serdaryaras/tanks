@@ -12,14 +12,17 @@
     "Derin elemanlar uzunluk aralığı ile değil, her N adi elemanda bir yerleştirilir. Varsayılan: derin posta, derin döşek ve derin kemere her 4 adi elemanda bir.",
     "Derin elemanın bulunduğu istasyonda aynı ailedeki adi eleman yerleştirilmez.",
     "Eleman adedi girilmez. Adi aralık istasyonları belirler; hesaplanan adet salt okunurdur.",
+    "Dipteki enine posta ve borda enine postaları çoğu gemide yoktur; varsayılan olarak kapalıdır. Aralıkları yine de derin döşek ve derin posta istasyonlarını belirler.",
+    "Adi enine postalar varsa yalnızca gövde yüksekliği kadar uzanır. Derin döşekler çift dip yüksekliğini, derin postalar kanat tankı genişliğini tarar.",
     "Boyuna postalar L120x12 olarak okundu: yükseklik 120 mm, kalınlık 12 mm.",
     "Döşek yüksekliği ve boyuna kiriş yüksekliği çift dip yüksekliğini izler; ayrıca yazılmaz.",
-    "Derin postalar, borda postaları ve ara güverte / stringer kanat tankının güncel genişliğini tarar.",
-    "İç cidar yüksekliği kargo yüksekliğini izler. Güverte kemereleri ilgili bölme genişliğini tarar.",
+    "Derin postalar ve ara güverte / stringer kanat tankının güncel genişliğini tarar.",
+    "İç cidar yüksekliği gemi derinliğini izler. Güverte kemereleri ilgili bölme genişliğini tarar.",
+    "Kanat tankı altındaki, dip tankı dışındaki sintine dönüşü modele, hacimlere, levha alanlarına ve ısı kaybı hazır verisine alınmaz. Dip tankı ile kanat tankları iç cidarda birleşir.",
+    "İskele ve sancak kanat tankları aynıdır. İskele yapı girişleri sancağa uygulanır; sancak girişleri kilitlidir.",
     "Levha kalınlıkları, iç cidar ve güverte eleman yükseklikleri net okunamadığı için geçici değerlerdir.",
     "Sintine yarıçapı, braketler, menholler ve stifner alınları modellenmez.",
-    "Kanat ve kargo bölmelerindeki döşek, posta ve kemereler kendi bölme genişliğini tarar.",
-    "Güverte tek cidarlıdır. Güverte boyuna postaları, enine postaları, derin kemereler ve güverte kirişleri varsayılan olarak güverte kaplamasının altındadır.",
+    "Güverte tek cidarlıdır. Güverte boyuna postaları, enine postaları, derin kemereler ve güverte kirişleri güverte kaplamasının altında veya üstünde seçilebilir; varsayılan altındadır.",
     "Uç perdeler prizmayı kapatmak için eklendi; çizimlerde kargo boyu ayrıca verilmediği için boy L kullanıldı."
   ];
 
@@ -33,16 +36,17 @@
 
   const GROUPS = [
     { id: "bottom", title: "Dip yapısı" },
-    { id: "side", title: "Borda ve kanat tankı" },
+    { id: "wingPort", title: "İskele kanat tankı", sourceGroup: "side" },
+    { id: "wingStarboard", title: "Sancak kanat tankı", sourceGroup: "side", locked: true },
     { id: "deck", title: "Güverte" }
   ];
 
   const FILTER_GROUPS = {
-    all: ["bottom", "side", "deck"],
+    all: ["bottom", "wingPort", "wingStarboard", "deck"],
     bottom: ["bottom"],
-    wingPort: ["side"],
-    wingStarboard: ["side"],
-    cargo: ["bottom", "side", "deck"],
+    wingPort: ["wingPort"],
+    wingStarboard: ["wingStarboard"],
+    cargo: ["bottom", "wingPort", "wingStarboard", "deck"],
     deck: ["deck"]
   };
 
@@ -80,6 +84,9 @@
     if (!filter || filter === "all") return true;
     if (filter === "cargo") return !!CARGO_MEMBER_IDS[def.id];
     if ((filter === "wingPort" || filter === "wingStarboard") && def.id === "endBulkheads") return false;
+    if (filter === "wingPort" || filter === "wingStarboard") return def.group === "side";
+    if (filter === "bottom") return def.group === "bottom";
+    if (filter === "deck") return def.group === "deck";
     return (FILTER_GROUPS[filter] || []).indexOf(def.group) >= 0;
   }
 
@@ -104,7 +111,7 @@
     });
   }
 
-  function addNumberField(grid, def, field, labelText, step) {
+  function addNumberField(grid, def, field, labelText, step, locked) {
     const label = document.createElement("label");
     label.textContent = labelText;
     const input = document.createElement("input");
@@ -114,25 +121,98 @@
     input.value = state.members[def.id][field];
     input.dataset.member = def.id;
     input.dataset.field = field;
-    input.addEventListener("input", function () {
-      const value = Number(input.value);
-      state.members[def.id][field] = field === "every" ? Math.max(1, Math.floor(value || 1)) : value;
-      rebuild();
-    });
+    if (locked) {
+      input.disabled = true;
+      input.dataset.mirror = "starboard";
+    } else {
+      input.addEventListener("input", function () {
+        const value = Number(input.value);
+        state.members[def.id][field] = field === "every" ? Math.max(1, Math.floor(value || 1)) : value;
+        rebuild();
+      });
+    }
     label.appendChild(input);
     grid.appendChild(label);
   }
 
-  function addReadonly(grid, id, field, labelText) {
+  function addReadonly(grid, id, field, labelText, locked) {
     const label = document.createElement("label");
     label.textContent = labelText;
     const out = document.createElement("output");
     out.className = "readonly";
     out.dataset.derived = id;
     out.dataset.field = field;
+    if (locked) out.dataset.mirror = "starboard";
     out.textContent = "—";
     label.appendChild(out);
     grid.appendChild(label);
+  }
+
+  function renderMemberBox(def, locked) {
+    const m = state.members[def.id];
+    const box = document.createElement("div");
+    box.className = "member" + (locked ? " locked" : "");
+    box.dataset.memberBox = def.id;
+    if (locked) box.dataset.side = "starboard";
+    const head = document.createElement("header");
+    const title = document.createElement("strong");
+    title.textContent = def.label;
+    const check = document.createElement("label");
+    check.className = "check";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = m.present;
+    cb.dataset.member = def.id;
+    cb.dataset.field = "present";
+    if (locked) {
+      cb.disabled = true;
+      cb.dataset.mirror = "starboard";
+    } else {
+      cb.addEventListener("change", function () {
+        m.present = cb.checked;
+        rebuild();
+      });
+    }
+    check.appendChild(cb);
+    check.appendChild(document.createTextNode("Var"));
+    head.appendChild(title);
+    head.appendChild(check);
+    box.appendChild(head);
+
+    const grid = document.createElement("div");
+    grid.className = "grid-2";
+
+    if (def.kind === "plate") {
+      addNumberField(grid, def, "thickness", "Kalınlık (mm)", "0.1", locked);
+      addReadonly(grid, def.id, "span", def.id === "sideInnerHull" || def.id === "sideShell" ? "Yükseklik (mm)" : "Açıklık (mm)", locked);
+      addReadonly(grid, def.id, "length", "Boy (mm)", locked);
+    } else if (def.role === "deep") {
+      addNumberField(grid, def, "every", "Her N adi eleman", "1", locked);
+      addNumberField(grid, def, "thickness", "Kalınlık (mm)", "0.1", locked);
+      if (m.height != null) addNumberField(grid, def, "height", "Gövde yüksekliği (mm)", "1", locked);
+      addReadonly(grid, def.id, "spacing", "Hesaplanan aralık (mm)", locked);
+      addReadonly(grid, def.id, "span", def.id === "wingStringers" ? "Genişlik (mm)" : "Açıklık (mm)", locked);
+      if (def.id === "deepFloors" || def.id === "girders" || def.id === "wingStringers") {
+        addReadonly(grid, def.id, "height", def.id === "wingStringers" ? "Kanat genişliği (mm)" : "Yükseklik (mm)", locked);
+      }
+    } else {
+      addNumberField(grid, def, "spacing", "Aralık (mm)", "1", locked);
+      addNumberField(grid, def, "thickness", "Kalınlık (mm)", "0.1", locked);
+      if (m.height != null) addNumberField(grid, def, "height", "Gövde yüksekliği (mm)", "1", locked);
+      addReadonly(grid, def.id, "span", "Açıklık (mm)", locked);
+    }
+
+    const countLabel = document.createElement("label");
+    countLabel.textContent = "Hesaplanan adet";
+    const countOut = document.createElement("output");
+    countOut.className = "readonly";
+    countOut.dataset.count = def.id;
+    if (locked) countOut.dataset.mirror = "starboard";
+    countOut.textContent = "—";
+    countLabel.appendChild(countOut);
+    grid.appendChild(countLabel);
+    box.appendChild(grid);
+    return box;
   }
 
   function renderMembers() {
@@ -140,69 +220,34 @@
     host.innerHTML = "";
     GROUPS.forEach(function (group) {
       const section = document.createElement("section");
-      section.className = "member-group group-" + group.id;
+      section.className = "member-group group-" + (group.sourceGroup || group.id);
       section.dataset.group = group.id;
       const heading = document.createElement("h3");
       heading.textContent = group.title;
       section.appendChild(heading);
-
-      CargoModel.MEMBER_DEFS.filter(function (def) { return def.group === group.id; }).forEach(function (def) {
-        const m = state.members[def.id];
-        const box = document.createElement("div");
-        box.className = "member";
-        box.dataset.memberBox = def.id;
-        const head = document.createElement("header");
-        const title = document.createElement("strong");
-        title.textContent = def.label;
-        const check = document.createElement("label");
-        check.className = "check";
-        const cb = document.createElement("input");
-        cb.type = "checkbox";
-        cb.checked = m.present;
-        cb.addEventListener("change", function () {
-          m.present = cb.checked;
-          rebuild();
+      if (group.locked) {
+        const note = document.createElement("p");
+        note.className = "hint";
+        note.textContent = "Sancak kanat tankı iskele ile aynıdır. Değerler salt okunurdur ve iskele girişlerini izler.";
+        section.appendChild(note);
+      }
+      if (group.id === "deck") {
+        const deckLabel = document.createElement("label");
+        deckLabel.textContent = "Güverte elemanları konumu";
+        const deckSelect = document.createElement("select");
+        deckSelect.id = "deckMembersPanel";
+        deckSelect.innerHTML = '<option value="below">Güvertenin altında</option><option value="above">Güvertenin üstünde</option>';
+        deckSelect.value = state.deckMembers === "above" ? "above" : "below";
+        deckSelect.addEventListener("change", function (event) {
+          setDeckMembers(event.target.value);
         });
-        check.appendChild(cb);
-        check.appendChild(document.createTextNode("Var"));
-        head.appendChild(title);
-        head.appendChild(check);
-        box.appendChild(head);
+        deckLabel.appendChild(deckSelect);
+        section.appendChild(deckLabel);
+      }
 
-        const grid = document.createElement("div");
-        grid.className = "grid-2";
-
-        if (def.kind === "plate") {
-          addNumberField(grid, def, "thickness", "Kalınlık (mm)", "0.1");
-          addReadonly(grid, def.id, "span", def.id === "sideInnerHull" || def.id === "sideShell" ? "Yükseklik (mm)" : "Açıklık (mm)");
-          addReadonly(grid, def.id, "length", "Boy (mm)");
-        } else if (def.role === "deep") {
-          addNumberField(grid, def, "every", "Her N adi eleman", "1");
-          addNumberField(grid, def, "thickness", "Kalınlık (mm)", "0.1");
-          if (m.height != null) addNumberField(grid, def, "height", "Gövde yüksekliği (mm)", "1");
-          addReadonly(grid, def.id, "spacing", "Hesaplanan aralık (mm)");
-          addReadonly(grid, def.id, "span", def.id === "wingStringers" ? "Genişlik (mm)" : "Açıklık (mm)");
-          if (def.id === "deepFloors" || def.id === "girders" || def.id === "wingStringers") {
-            addReadonly(grid, def.id, "height", def.id === "wingStringers" ? "Kanat genişliği (mm)" : "Yükseklik (mm)");
-          }
-        } else {
-          addNumberField(grid, def, "spacing", "Aralık (mm)", "1");
-          addNumberField(grid, def, "thickness", "Kalınlık (mm)", "0.1");
-          if (m.height != null) addNumberField(grid, def, "height", "Gövde yüksekliği (mm)", "1");
-          addReadonly(grid, def.id, "span", "Açıklık (mm)");
-          if (def.id === "floors") addReadonly(grid, def.id, "height", "Yükseklik (mm)");
-        }
-
-        const countLabel = document.createElement("label");
-        countLabel.textContent = "Hesaplanan adet";
-        const countOut = document.createElement("output");
-        countOut.className = "readonly";
-        countOut.dataset.count = def.id;
-        countOut.textContent = "—";
-        countLabel.appendChild(countOut);
-        grid.appendChild(countLabel);
-        box.appendChild(grid);
-        section.appendChild(box);
+      const sourceGroup = group.sourceGroup || group.id;
+      CargoModel.MEMBER_DEFS.filter(function (def) { return def.group === sourceGroup; }).forEach(function (def) {
+        section.appendChild(renderMemberBox(def, !!group.locked));
       });
       host.appendChild(section);
     });
@@ -234,8 +279,27 @@
   }
 
   function setDerived(id, field, value) {
-    const out = document.querySelector('[data-derived="' + id + '"][data-field="' + field + '"]');
-    if (out) out.textContent = value;
+    document.querySelectorAll('[data-derived="' + id + '"][data-field="' + field + '"]').forEach(function (out) {
+      out.textContent = value;
+    });
+  }
+
+  function setDeckMembers(value) {
+    state.deckMembers = value === "above" ? "above" : "below";
+    const top = document.getElementById("deckMembers");
+    const panel = document.getElementById("deckMembersPanel");
+    if (top) top.value = state.deckMembers;
+    if (panel) panel.value = state.deckMembers;
+    rebuild();
+  }
+
+  function syncStarboardMirrors() {
+    document.querySelectorAll("[data-mirror='starboard']").forEach(function (el) {
+      const id = el.dataset.member || el.dataset.derived || el.dataset.count;
+      if (!id || !state.members[id]) return;
+      if (el.dataset.field === "present") el.checked = !!state.members[id].present;
+      else if (el.dataset.field && el.tagName === "INPUT") el.value = state.members[id][el.dataset.field];
+    });
   }
 
   function rebuild() {
@@ -258,7 +322,8 @@
       ["Kargo eni", fmt(env.cargoBreadth) + " m"],
       ["Kargo yüksekliği", fmt(env.cargoHeight) + " m"],
       ["Kargo hacmi", fmt(model.volumes.cargo_m3, 1) + " m³"],
-      ["Kanat tankları", fmt(model.volumes.wingPort_m3 + model.volumes.wingStarboard_m3, 1) + " m³"],
+      ["İskele kanat tankı", fmt(model.volumes.wingPort_m3, 1) + " m³"],
+      ["Sancak kanat tankı", fmt(model.volumes.wingStarboard_m3, 1) + " m³"],
       ["Çift dip hacmi", fmt(model.volumes.doubleBottom_m3, 1) + " m³"],
       ["Prizma hacmi", fmt(model.volumes.prism_m3, 1) + " m³"]
     ].map(function (item) {
@@ -286,14 +351,24 @@
     );
 
     model.members.forEach(function (m) {
-      const out = document.querySelector('[data-count="' + m.id + '"]');
-      if (out) out.textContent = String(m.present ? m.count : 0);
+      document.querySelectorAll('[data-count="' + m.id + '"]').forEach(function (out) {
+        out.textContent = String(m.present ? m.placedCount || m.count : 0);
+      });
       setDerived(m.id, "span", m.present ? fmtMm(m.span_mm, 0) : "—");
       setDerived(m.id, "length", m.present ? fmtMm(m.lengthEach_m * 1000, 0) : "—");
       setDerived(m.id, "height", m.present ? fmtMm(m.height_mm, 0) : "—");
-      setDerived(m.id, "spacing", m.present ? fmtMm(m.spacing_mm, 0) : "—");
+      setDerived(m.id, "spacing", m.spacing_mm ? fmtMm(m.spacing_mm, 0) : "—");
     });
 
+    document.querySelectorAll('[data-member][data-field="spacing"]').forEach(function (input) {
+      const id = input.dataset.member;
+      if ((id === "floors" || id === "sideFrames") && !state.members[id].present) {
+        const rec = model.members.find(function (item) { return item.id === id; });
+        if (rec) setDerived(id, "spacing", fmtMm(rec.spacing_mm, 0));
+      }
+    });
+
+    syncStarboardMirrors();
     document.getElementById("statusLine").textContent = model.solids.length + " parça";
     syncHideButton();
   }
@@ -323,8 +398,7 @@
     });
     document.getElementById("deckMembers").value = state.deckMembers;
     document.getElementById("deckMembers").addEventListener("change", function (event) {
-      state.deckMembers = event.target.value === "above" ? "above" : "below";
-      rebuild();
+      setDeckMembers(event.target.value);
     });
     function toggleOuter() {
       const cb = document.getElementById("visOuter");
