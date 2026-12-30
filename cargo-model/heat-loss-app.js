@@ -11,7 +11,7 @@
   cargoSelect.value = "crude-oil";
 
   function fmt(n, d) {
-    if (!Number.isFinite(n)) return "—";
+    if (!Number.isFinite(n)) return "0";
     return Number(n).toLocaleString("en-US", { maximumFractionDigits: d == null ? 2 : d });
   }
 
@@ -60,6 +60,7 @@
     return row.trace.map(function (step) {
       const bits = [];
       bits.push("<strong>" + step.role + "</strong>");
+      if (step.provisional) bits.push("Provisional example assumption: the stated source range does not cover the calculated Rayleigh number.");
       if (step.formula) bits.push("Formula: " + step.formula);
       if (step.source) bits.push("Source: " + step.source);
       if (step.page) bits.push("Page or equation: " + step.page);
@@ -173,12 +174,15 @@
           ? stoppedNotes.join("\n")
           : (result.reason || "Some surfaces stopped. Calculated surfaces are listed with their kW.");
       }
-      if (result.complete) total.textContent = "Tank total: " + fmt(result.totalKw, 2) + " kW";
-      else total.textContent = "No verified tank total. The partial sum of calculated surfaces is " + fmt(result.partialKw, 2) + " kW; stopped surfaces are not included.";
+      if (result.complete) {
+        total.textContent = "Tank total: " + fmt(result.totalKw, 2) + " kW";
+        if (result.provisional) total.textContent += ". Bottom and deck use a provisional extension of the nearest stated horizontal-plate formula.";
+      } else total.textContent = "No verified tank total. The partial sum of calculated surfaces is " + fmt(result.partialKw, 2) + " kW; stopped surfaces are shown as 0 kW and are not included.";
       table.innerHTML = "<thead><tr><th>Surface</th><th>Area m²</th><th>kW</th><th>Status</th></tr></thead><tbody>"
         + result.surfaces.map(function (row) {
-          const q = Number.isFinite(row.qKw) ? fmt(row.qKw, 2) : "—";
-          const note = row.reason ? row.status + ": " + row.reason : row.status;
+          const q = Number.isFinite(row.qKw) ? fmt(row.qKw, 2) : "0";
+          const provisional = row.trace && row.trace.some(function (step) { return step.provisional; });
+          const note = (row.reason ? row.status + ": " + row.reason : row.status) + (provisional ? " Provisional." : "");
           const phase = row.phase ? " " + row.phase : "";
           const trace = traceHtml(row);
           return "<tr><td>" + row.label + "</td><td>" + fmt(row.area, 1) + "</td><td>" + q + "</td><td>" + note + phase + (trace ? "<div class=\"trace\">" + trace + "</div>" : "") + "</td></tr>";

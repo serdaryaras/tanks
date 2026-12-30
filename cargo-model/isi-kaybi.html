@@ -37,16 +37,16 @@
               <input id="fill" type="number" step="1" min="1" max="100" value="100" />
             </label>
             <label>Forward compartment air (°C)
-              <input id="tFwd" type="number" step="0.1" />
+              <input id="tFwd" type="number" step="0.1" value="15" />
             </label>
             <label>Aft compartment air (°C)
-              <input id="tAft" type="number" step="0.1" />
+              <input id="tAft" type="number" step="0.1" value="15" />
             </label>
             <label>Wind speed (m/s)
-              <input id="windSpeed" type="number" step="0.1" min="0" />
+              <input id="windSpeed" type="number" step="0.1" min="0" value="5" />
             </label>
           </div>
-          <p class="provisional">Default values: draft 4.50 m, air 15 °C, sea 10 °C, fill 100%. All of these can be edited. Forward and aft compartment air temperatures are required inputs and are not prefilled. If a compartment field is empty, that bulkhead stops. Wind speed is required and is not prefilled. The entered value is wind speed, not ship-plus-wind relative speed. Enter 0 only to use still-air natural convection. A missing wind speed does not become still air.</p>
+          <p class="provisional">Provisional example values, all editable: draft 4.50 m, air 15 °C, sea 10 °C, fill 100%, forward compartment air 15 °C, aft compartment air 15 °C, and wind speed 5 m/s. The wind value is an example input. The entered value is wind speed, not ship-plus-wind relative speed. Enter 0 only to use still-air natural convection. If a compartment field or the wind field is cleared, that surface stops. A missing wind speed does not become still air.</p>
         </section>
         <section>
           <h2>Cargo</h2>

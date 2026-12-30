@@ -119,6 +119,17 @@
           range: "10^7 ≤ Ra ≤ 10^11"
         };
       }
+      if (ra > 1e11) {
+        return {
+          ok: true,
+          provisional: true,
+          nu: 0.15 * Math.pow(ra, 1 / 3),
+          formula: "Nu = 0.15 Ra^1/3",
+          source: "Provisional example assumption. The nearest stated turbulent horizontal-plate formula is Cengel, Heat and Mass Transfer, Table 9-1, Eq. 9-23, Nu = 0.15 Ra^1/3, upper surface of a hot plate or lower surface of a cold plate, stated only for 10^7 ≤ Ra ≤ 10^11, L = A/p. The same form is Incropera 7th ed. Eq. 9.31, stated for 10^7 < Ra_L < 10^11. No opened source stated a range covering Rayleigh number " + ra.toExponential(3) + ", so that formula was extended for this example. " + HORIZONTAL_RANGES_CHECKED,
+          page: "Cengel Table 9-1, Eq. 9-23; Incropera 7th ed. Eq. 9.31",
+          range: "Stated source range 10^7 ≤ Ra ≤ 10^11. Provisional extension used above 10^11."
+        };
+      }
       return { ok: false, reason: "Horizontal-plate Rayleigh number " + ra.toExponential(3) + " is outside the sourced hot-up / cold-down ranges. " + HORIZONTAL_RANGES_CHECKED };
     }
     if (ra >= 1e5 && ra <= 1e11) {
@@ -129,6 +140,17 @@
         source: "Cengel, Heat and Mass Transfer, Table 9-1, Eq. 9-24, lower surface of a hot plate or upper surface of a cold plate, 10^5–10^11, L = A/p.",
         page: "Cengel Table 9-1, Eq. 9-24",
         range: "10^5 ≤ Ra ≤ 10^11"
+      };
+    }
+    if (ra > 1e11) {
+      return {
+        ok: true,
+        provisional: true,
+        nu: 0.27 * Math.pow(ra, 0.25),
+        formula: "Nu = 0.27 Ra^1/4",
+        source: "Provisional example assumption. No opened source stated a turbulent formula for a hot surface facing down or a cold surface facing up. The nearest stated high-Rayleigh formula for that orientation is Cengel, Heat and Mass Transfer, Table 9-1, Eq. 9-24, Nu = 0.27 Ra^1/4, stated only for 10^5 ≤ Ra ≤ 10^11, L = A/p. No opened source stated a range covering Rayleigh number " + ra.toExponential(3) + ", so that formula was extended for this example. " + HORIZONTAL_RANGES_CHECKED,
+        page: "Cengel Table 9-1, Eq. 9-24",
+        range: "Stated source range 10^5 ≤ Ra ≤ 10^11. Provisional extension used above 10^11."
       };
     }
     return { ok: false, reason: "Horizontal-plate Rayleigh number " + ra.toExponential(3) + " is outside the sourced hot-down / cold-up ranges. " + HORIZONTAL_RANGES_CHECKED };
@@ -357,6 +379,7 @@
       source: (corr.source || "") + still + (kind === "sea" ? " " + SHARQAWY_RANGE : " Air properties from the Engineering ToolBox dry-air table."),
       page: corr.page || corr.source,
       range: corr.range || "",
+      provisional: !!corr.provisional,
       evalT: tf,
       propsText: propsText
     };
@@ -507,6 +530,7 @@
       source: part.source || "",
       page: part.page || "",
       range: part.range || "",
+      provisional: !!part.provisional,
       evalT: part.evalT,
       propsText: part.propsText || "",
       ra: part.ra,
@@ -658,6 +682,7 @@
         source: corr.source + ". TNO 86 M notes that tank horizontal walls impede free end flow, so this external-plate correlation is an approximation.",
         page: corr.page,
         range: corr.range,
+        provisional: !!corr.provisional,
         evalT: tFilm,
         propsText: propLine(packed.film, tFilm, "Cargo film properties") + ". " + (packed.film.source || "")
       };
@@ -926,6 +951,10 @@
     warnings.push("The cargo tank interior has no members, so no cargo-side fin effect was applied. Ordinary members in the wing tanks and double bottom were not given a separate fin multiplier. A shape factor and a fin model were not both added for the same contribution.");
     warnings.push("Painted-steel emissivity default 0.90 is from the BS 5422:2009 table reproduced by Rockwool: steel, black painted, 0.90. The same table gives paint, other colours 0.90, paint white 0.85, and paint black 0.95.");
     const stopped = surfaces.filter(function (row) { return row.status === "stopped"; });
+    const provisional = surfaces.some(function (row) {
+      return row.trace && row.trace.some(function (step) { return step.provisional; });
+    });
+    if (provisional) warnings.push("Bottom or deck used a provisional extension of the nearest stated horizontal-plate formula, because the calculated Rayleigh number is above the stated source range. The calculated Rayleigh number and the source range are shown on that surface.");
     if (!allOk) warnings.push("Some surfaces stopped, so a verified tank total is not given.");
 
     return {
@@ -943,6 +972,7 @@
       areas: areas,
       warnings: warnings,
       phaseFinding: phase ? phase.finding : "",
+      provisional: provisional,
       missing: [],
       reason: allOk ? "" : stopped.map(function (row) {
         return row.label + ": " + (row.reason || "stopped");

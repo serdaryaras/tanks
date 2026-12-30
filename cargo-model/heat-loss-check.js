@@ -40,6 +40,11 @@ const css = fs.readFileSync(path.join(dir, "styles.css"), "utf8");
 assert(css.indexOf("align-items: flex-start") >= 0 && css.indexOf("align-self: flex-start") >= 0, "page selection must stay on the left");
 
 assert(html.indexOf('id="tFwd"') >= 0 && html.indexOf('id="tAft"') >= 0, "compartment air temperatures must be inputs");
+assert(html.indexOf('id="tFwd" type="number" step="0.1" value="15"') >= 0, "forward compartment air must be prefilled with the provisional example value 15 °C");
+assert(html.indexOf('id="tAft" type="number" step="0.1" value="15"') >= 0, "aft compartment air must be prefilled with the provisional example value 15 °C");
+assert(html.indexOf('id="windSpeed" type="number" step="0.1" min="0" value="5"') >= 0, "wind speed must be prefilled with the provisional example value 5 m/s");
+assert(html.indexOf("Provisional example values") >= 0, "prefilled compartment and wind values must be labelled provisional");
+assert(html.indexOf('id="rho"') >= 0 && html.indexOf('placeholder="optional override"') >= 0, "optional cargo-property overrides must stay empty");
 assert(html.indexOf('id="windSpeed"') >= 0, "wind speed must be an input");
 assert(html.indexOf("not ship-plus-wind relative speed") >= 0, "wind speed must be labelled as wind speed");
 assert(html.indexOf('id="molassesType"') >= 0 && html.indexOf('id="brix"') >= 0, "molasses type and Brix must be inputs");
@@ -146,8 +151,12 @@ assert(fwd && fwd.status === "calculated", "forward end must calculate when the 
 assert(fwd.trace && fwd.trace.some(function (step) { return String(step.source).indexOf("entered compartment") >= 0 || String(step.source).indexOf("Compartment air") >= 0; }), "forward trace must use the entered compartment air temperature");
 assert(crude.phaseFinding.indexOf("pour point") >= 0, "crude oil must state the wax check");
 const bottom = crude.surfaces.find(function (row) { return row.id === "bottom"; });
-assert(bottom && bottom.status === "stopped", "bottom must stop when outer-film Ra is outside the sourced range");
-assert(String(bottom.reason).indexOf("Rayleigh") >= 0, "bottom stop must name the Rayleigh range");
+const deck = crude.surfaces.find(function (row) { return row.id === "deck"; });
+assert(bottom && bottom.status === "calculated" && Number.isFinite(bottom.qKw), "bottom must calculate on the crude-oil example");
+assert(deck && deck.status === "calculated" && Number.isFinite(deck.qKw), "deck must calculate on the crude-oil example");
+assert(bottom.trace && bottom.trace.some(function (step) { return step.provisional && step.ra > 1e11 && String(step.source).indexOf("Eq. 9-24") >= 0; }), "bottom must show the provisional extension, the Rayleigh number, and Eq. 9-24");
+assert(deck.trace && deck.trace.some(function (step) { return step.provisional && step.ra > 1e11 && String(step.source).indexOf("Eq. 9-23") >= 0; }), "deck must show the provisional extension, the Rayleigh number, and Eq. 9-23");
+assert(crude.complete === true && Number.isFinite(crude.totalKw), "the crude-oil example must show a tank total");
 
 const crudeWind2 = crudeAt({ windSpeed: 2 });
 const side2 = crudeWind2.surfaces.find(function (row) { return row.id === "port-dry"; });
@@ -183,25 +192,21 @@ assert(dry65.trace && dry65.trace.some(function (step) {
 }), "the wind correlation must show Incropera Eq. 7.38 and the range through 10^8");
 assert(dry65.trace && dry65.trace.some(function (step) { return step.re > 1e7; }), "wind 6.5 m/s must produce a Reynolds number above the Cengel 10^7 limit");
 
+const exampleCrude = crudeAt({ windSpeed: 5, tSea: 10, tAir: 15, tFwd: 15, tAft: 15 });
+assert(exampleCrude.complete === true, "the default crude-oil example must complete");
+assert(Number.isFinite(exampleCrude.totalKw) && exampleCrude.totalKw > 0, "the default crude-oil example must show a tank total in kW");
+exampleCrude.surfaces.forEach(function (row) {
+  assert(row.status === "calculated" && Number.isFinite(row.qKw), row.id + " must report a numeric kW on the example run");
+});
+assert(exampleCrude.provisional === true, "the example must mark the provisional horizontal-plate extension");
+
 const validCrude = crudeAt({ windSpeed: 6.5, tSea: 10, tAir: 15, tFwd: 15, tAft: 15 });
-["port-wet", "starboard-wet", "port-dry", "starboard-dry", "forward", "aft"].forEach(function (id) {
+["port-wet", "starboard-wet", "port-dry", "starboard-dry", "bottom", "deck", "forward", "aft"].forEach(function (id) {
   const row = validCrude.surfaces.find(function (item) { return item.id === id; });
   assert(row && row.status === "calculated" && Number.isFinite(row.qKw), id + " must report kW on a valid crude-oil case");
 });
-validCrude.surfaces.forEach(function (row) {
-  if (row.status === "calculated") assert(Number.isFinite(row.qKw), row.id + " calculated surface must show kW");
-  if (row.status === "stopped") {
-    assert(row.reason && String(row.reason).length > 20, row.id + " stopped surface must show its actual reason");
-    assert(String(row.reason).indexOf("A method step is missing or a surface stopped") < 0, row.id + " must not use the generic stopped sentence");
-  }
-});
-assert(String(validCrude.reason).indexOf("A method step is missing or a surface stopped") < 0, "the incomplete crude-oil result must not use the generic stopped sentence");
-if (!validCrude.complete) {
-  assert(validCrude.reason && validCrude.reason.length > 20, "an incomplete crude-oil result must name the remaining stop");
-  assert(validCrude.surfaces.some(function (row) { return row.status === "stopped" && String(validCrude.reason).indexOf(row.label) >= 0; }), "the incomplete reason must name a stopped surface");
-} else {
-  assert(Number.isFinite(validCrude.totalKw), "a complete crude-oil case must show the tank total in kW");
-}
+assert(validCrude.complete === true && Number.isFinite(validCrude.totalKw), "a valid crude-oil case must show the tank total in kW");
+assert(String(validCrude.reason).indexOf("A method step is missing or a surface stopped") < 0, "the crude-oil result must not use the generic stopped sentence");
 
 const molassesBare = context.HeatLossEngine.calculate({
   model: model, draft: 4.5, tAir: 15, tSea: 10, tFwd: 15, tAft: 15, windSpeed: 1,
@@ -259,6 +264,10 @@ console.log("draft 6.5 wet/dry m", areasHigh.liquidSplit.wet, areasHigh.liquidSp
 console.log("crude complete", crude.complete, "partialKw", crude.partialKw);
 crude.surfaces.forEach(function (row) {
   console.log(row.id, row.status, row.qKw, row.reason || "");
+});
+console.log("example crude wind 5 complete", exampleCrude.complete, "totalKw", exampleCrude.totalKw);
+exampleCrude.surfaces.forEach(function (row) {
+  console.log("example", row.id, row.status, row.qKw);
 });
 console.log("valid crude wind 6.5 complete", validCrude.complete, "totalKw", validCrude.totalKw, "partialKw", validCrude.partialKw);
 validCrude.surfaces.forEach(function (row) {
