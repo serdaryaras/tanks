@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kargo bölgesi 3B model</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div>
+        <p class="eyebrow">Yapısal model · ısı kaybı hazırlığı</p>
+        <h1>Çift cidarlı tanker kargo bölgesi</h1>
+        <p class="lead">Prizmatik yarı gemi modeli, merkez hattına göre aynalanır. Tüm ölçüler geçicidir ve düzenlenebilir. Bu adımda ısı kaybı hesabı yoktur.</p>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="panel controls">
+        <section>
+          <h2>Ana boyutlar</h2>
+          <div class="grid-2" id="mainFields"></div>
+        </section>
+        <section>
+          <h2>Görünüm</h2>
+          <label class="check"><input id="visOuter" type="checkbox" checked /> Dış kaplama</label>
+          <label class="check"><input id="visInner" type="checkbox" checked /> İç cidar ve iç dip</label>
+          <label class="check"><input id="visStructure" type="checkbox" checked /> İç yapı</label>
+          <label class="check"><input id="visVolumes" type="checkbox" /> Tank hacimleri</label>
+          <p class="hint">Döndürmek için sürükleyin, yakınlaştırmak için tekerlek veya iki parmak kullanın. İç yapıyı görmek için dış kaplamayı gizleyin. İç cidar saydam kalır; gerekirse onu da kapatın.</p>
+          <button type="button" id="btnHideOuter" class="btn">Dış kaplamayı gizle</button>
+          <button type="button" id="btnReset" class="btn">Varsayılanlara dön</button>
+          <button type="button" id="btnExport" class="btn secondary">Model verisini indir</button>
+        </section>
+        <section>
+          <h2>Elemanlar</h2>
+          <p class="hint">Her eleman kapatılabilir. Adet, aralık, kalınlık ve yükseklik düzenlenebilir. Aralık ve kalınlık metre cinsindendir.</p>
+          <div id="memberFields"></div>
+        </section>
+        <section>
+          <h2>Kabuller</h2>
+          <ul class="assumptions" id="assumptions"></ul>
+        </section>
+      </aside>
+
+      <main class="stage">
+        <div class="view-bar">
+          <strong>3B görünüm</strong>
+          <div class="view-actions">
+            <button type="button" id="btnHideOuterView" class="btn">Dış kaplamayı gizle</button>
+            <span id="statusLine">Hazır</span>
+          </div>
+        </div>
+        <canvas id="view" aria-label="Kargo bölgesi üç boyutlu görünümü"></canvas>
+        <div id="warnings" class="warnings hidden"></div>
+        <section class="results">
+          <h2>Model özeti</h2>
+          <div id="summary" class="summary"></div>
+          <h3>Levha alanları</h3>
+          <div class="table-wrap"><table id="plateTable"></table></div>
+          <h3>Eleman sayıları</h3>
+          <div class="table-wrap"><table id="memberTable"></table></div>
+        </section>
+      </main>
+    </div>
+
+    <script src="vendor/three.min.js"></script>
+    <script src="model.js"></script>
+    <script src="viewer.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
