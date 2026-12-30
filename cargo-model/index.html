@@ -23,18 +23,34 @@
         </section>
         <section>
           <h2>Görünüm</h2>
+          <label>Bölge süzgeci
+            <select id="viewFilter">
+              <option value="all">Tümü</option>
+              <option value="bottom">Yalnız dip yapısı</option>
+              <option value="wingPort">Yalnız iskele kanat tankı</option>
+              <option value="wingStarboard">Yalnız sancak kanat tankı</option>
+              <option value="cargo">Yalnız kargo tankı</option>
+              <option value="deck">Yalnız güverte</option>
+            </select>
+          </label>
+          <label>Güverte elemanları
+            <select id="deckMembers">
+              <option value="below">Güvertenin altında</option>
+              <option value="above">Güvertenin üstünde</option>
+            </select>
+          </label>
           <label class="check"><input id="visOuter" type="checkbox" checked /> Dış kaplama</label>
           <label class="check"><input id="visInner" type="checkbox" checked /> İç cidar ve iç dip</label>
           <label class="check"><input id="visStructure" type="checkbox" checked /> İç yapı</label>
           <label class="check"><input id="visVolumes" type="checkbox" /> Tank hacimleri</label>
-          <p class="hint">Döndürmek için sürükleyin, yakınlaştırmak için tekerlek veya iki parmak kullanın. İç yapıyı görmek için dış kaplamayı gizleyin. İç cidar saydam kalır; gerekirse onu da kapatın.</p>
+          <p class="hint">Döndürmek için sürükleyin, yakınlaştırmak için tekerlek veya iki parmak kullanın. 3B görünüm üzerinde kaydırma sayfayı kaydırmaz. İç yapıyı görmek için dış kaplamayı gizleyin. Bölge süzgeci seçilen bölmenin kaplama ve yapısını bırakır; dış kaplama gizleme bu süzgeçle birlikte çalışır.</p>
           <button type="button" id="btnHideOuter" class="btn">Dış kaplamayı gizle</button>
           <button type="button" id="btnReset" class="btn">Varsayılanlara dön</button>
           <button type="button" id="btnExport" class="btn secondary">Model verisini indir</button>
         </section>
         <section>
           <h2>Elemanlar</h2>
-          <p class="hint">Her eleman kapatılabilir. Adet, aralık, kalınlık ve yükseklik düzenlenebilir. Aralık ve kalınlık metre cinsindendir.</p>
+          <p class="hint">Her eleman kapatılabilir. Aralık, kalınlık ve yükseklik düzenlenebilir. Adet, verilen aralık ve yüzey boyundan hesaplanır; eşit dağıtılır ve salt okunur gösterilir. Aralık ve kalınlık metre cinsindendir.</p>
           <div id="memberFields"></div>
         </section>
         <section>

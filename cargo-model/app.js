@@ -9,13 +9,15 @@
     "Çizimdeki çift dip yüksekliği 1150 mm okunuyor; modelde istenen 1100 mm kullanıldı.",
     "Adi posta aralığı çizimlerden 680 mm olarak alındı.",
     "Derin postalar her dördüncü postada kabul edildi; aralık 4 × 680 = 2720 mm.",
-    "Adi borda postaları ve güverte enine postaları 680 mm aralıkla, derin elemanlarla aynı istasyonlarda da gösterilir; adet ve aralık ayrı ayrı düzenlenebilir.",
+    "Eleman adedi girilmez. Verilen aralık ilgili yüzeye sığan adedi belirler; elemanlar bu yüzeye eşit aralıkla yerleştirilir.",
     "Boyuna postalar L120x12 olarak okundu: yükseklik 120 mm, kalınlık 12 mm.",
-    "Döşek kalınlığı çizimde 10 mm olarak okundu.",
+    "Döşek ve boyuna kiriş yüksekliği çift dip yüksekliğini izler; kullanıcı bu yüksekliği ayrıca düzenleyebilir ve çift dip ile sınırlanır.",
+    "Derin postalar, borda postaları ve ara güverteler kanat tankının güncel genişliğini tarar.",
     "Boyuna kiriş aralığı çizimde net okunamadı; geçici 1970 mm kullanıldı.",
     "Levha kalınlıkları, iç cidar ve güverte eleman yükseklikleri net okunamadığı için geçici değerlerdir.",
     "Sintine yarıçapı, braketler, menholler ve stifner alınları modellenmez.",
     "Kanat ve kargo bölmelerindeki döşek, posta ve kemereler kendi bölme genişliğini tarar.",
+    "Güverte tek cidarlıdır. Güverte boyuna postaları, enine postaları, derin kemereler ve güverte kirişleri varsayılan olarak güverte kaplamasının altındadır.",
     "Uç perdeler prizmayı kapatmak için eklendi; çizimlerde kargo boyu ayrıca verilmediği için boy L kullanıldı."
   ];
 
@@ -49,10 +51,22 @@
       input.dataset.main = field.id;
       input.addEventListener("input", function () {
         state[field.id] = Number(input.value);
+        if (field.id === "dbHeight") {
+          state.members.floors.height = Number(input.value);
+          state.members.girders.height = Number(input.value);
+          syncMemberInputs(["floors", "girders"]);
+        }
         rebuild();
       });
       label.appendChild(input);
       host.appendChild(label);
+    });
+  }
+
+  function syncMemberInputs(ids) {
+    ids.forEach(function (id) {
+      const input = document.querySelector('input[data-member="' + id + '"][data-field="height"]');
+      if (input) input.value = state.members[id].height;
     });
   }
 
@@ -83,8 +97,7 @@
 
       const grid = document.createElement("div");
       grid.className = "grid-2";
-      const countLabel = (def.id === "sideFrames" || def.id === "webFrames" || def.id === "floors" || def.id === "deckFrames" || def.id === "deepBeams") ? "Adet (istasyon)" : "Adet";
-      [[ "count", countLabel, "1"], ["spacing", "Aralık (m)", "0.001"], ["thickness", "Kalınlık (m)", "0.001"], ["height", "Yükseklik (m)", "0.001"]].forEach(function (item) {
+      [["spacing", "Aralık (m)", "0.001"], ["thickness", "Kalınlık (m)", "0.001"], ["height", "Yükseklik (m)", "0.001"]].forEach(function (item) {
         const label = document.createElement("label");
         label.textContent = item[1];
         const input = document.createElement("input");
@@ -92,6 +105,8 @@
         input.step = item[2];
         input.min = "0";
         input.value = m[item[0]];
+        input.dataset.member = def.id;
+        input.dataset.field = item[0];
         input.addEventListener("input", function () {
           m[item[0]] = Number(input.value);
           rebuild();
@@ -99,6 +114,14 @@
         label.appendChild(input);
         grid.appendChild(label);
       });
+      const countLabel = document.createElement("label");
+      countLabel.textContent = "Hesaplanan adet";
+      const countOut = document.createElement("output");
+      countOut.className = "readonly";
+      countOut.dataset.count = def.id;
+      countOut.textContent = "—";
+      countLabel.appendChild(countOut);
+      grid.appendChild(countLabel);
       box.appendChild(grid);
       host.appendChild(box);
     });
@@ -119,6 +142,7 @@
     const model = CargoModel.build(state);
     viewer.setModel(model);
     window.cargoModelData = model.heatLossReady;
+    window.cargoModelFull = model;
 
     const warn = document.getElementById("warnings");
     if (model.warnings.length) {
@@ -154,11 +178,16 @@
 
     table(
       document.getElementById("memberTable"),
-      ["Eleman", "Var", "Adet", "Yerleşen", "Aralık (mm)", "Kalınlık (mm)", "Yükseklik (mm)", "Açıklık (m)"],
+      ["Eleman", "Var", "Hesaplanan adet", "Yerleşen", "Aralık (mm)", "Eşit aralık (mm)", "Kalınlık (mm)", "Yükseklik (mm)", "Açıklık (m)"],
       model.members.filter(function (m) { return m.kind !== "plate"; }).map(function (m) {
-        return [m.label, m.present ? "Evet" : "Hayır", m.count, m.placedCount, fmt(m.spacing_m * 1000, 0), fmt(m.thickness_m * 1000, 1), fmt(m.height_m * 1000, 0), fmt(m.span_m, 2)];
+        return [m.label, m.present ? "Evet" : "Hayır", m.count, m.placedCount, fmt(m.spacing_m * 1000, 0), fmt(m.fittedSpacing_m * 1000, 0), fmt(m.thickness_m * 1000, 1), fmt(m.height_m * 1000, 0), fmt(m.span_m, 2)];
       })
     );
+
+    model.members.forEach(function (m) {
+      const out = document.querySelector('[data-count="' + m.id + '"]');
+      if (out) out.textContent = String(m.present ? m.count : 0);
+    });
 
     document.getElementById("statusLine").textContent = model.solids.length + " parça";
     syncHideButton();
@@ -182,6 +211,15 @@
         syncHideButton();
       });
     });
+    document.getElementById("viewFilter").addEventListener("change", function (event) {
+      viewer.visibility.region = event.target.value;
+      viewer.applyVisibility();
+    });
+    document.getElementById("deckMembers").value = state.deckMembers;
+    document.getElementById("deckMembers").addEventListener("change", function (event) {
+      state.deckMembers = event.target.value === "above" ? "above" : "below";
+      rebuild();
+    });
     function toggleOuter() {
       const cb = document.getElementById("visOuter");
       cb.checked = !cb.checked;
@@ -194,6 +232,9 @@
   document.getElementById("btnReset").addEventListener("click", function () {
     const fresh = CargoModel.clone(CargoModel.DEFAULTS);
     Object.keys(fresh).forEach(function (key) { state[key] = fresh[key]; });
+    document.getElementById("viewFilter").value = "all";
+    document.getElementById("deckMembers").value = state.deckMembers;
+    viewer.visibility.region = "all";
     renderMain();
     renderMembers();
     rebuild();

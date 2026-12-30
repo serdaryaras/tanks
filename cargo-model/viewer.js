@@ -33,7 +33,8 @@
     this.scene.add(fill);
     this.grid = new THREE.GridHelper(80, 40, 0x9bb0c4, 0xc5d4e2);
     this.scene.add(this.grid);
-    this.visibility = { outer: true, inner: true, structure: true, volumes: false };
+    this.visibility = { outer: true, inner: true, structure: true, volumes: false, region: "all" };
+    this._cargoHalf = 6.5;
     this._framed = false;
     this._bind();
     this.resize();
@@ -50,8 +51,21 @@
     let lastY = 0;
     let pinch = 0;
 
+    function lockPage(event) {
+      if (event.cancelable) event.preventDefault();
+      event.stopPropagation();
+      document.body.classList.add("view-lock");
+    }
+
+    function unlockPage() {
+      dragging = false;
+      pinch = 0;
+      document.body.classList.remove("view-lock");
+    }
+
     canvas.addEventListener("contextmenu", function (event) { event.preventDefault(); });
     canvas.addEventListener("pointerdown", function (event) {
+      lockPage(event);
       canvas.setPointerCapture(event.pointerId);
       dragging = true;
       mode = event.button === 2 || event.shiftKey ? "pan" : "orbit";
@@ -60,6 +74,7 @@
     });
     canvas.addEventListener("pointermove", function (event) {
       if (!dragging) return;
+      lockPage(event);
       const dx = event.clientX - lastX;
       const dy = event.clientY - lastY;
       lastX = event.clientX;
@@ -71,25 +86,27 @@
       }
       self._updateCamera();
     });
-    function endDrag() { dragging = false; }
-    canvas.addEventListener("pointerup", endDrag);
-    canvas.addEventListener("pointercancel", endDrag);
+    canvas.addEventListener("pointerup", unlockPage);
+    canvas.addEventListener("pointercancel", unlockPage);
+    canvas.addEventListener("lostpointercapture", unlockPage);
     canvas.addEventListener("wheel", function (event) {
-      event.preventDefault();
+      lockPage(event);
       self.radius = Math.min(180, Math.max(6, self.radius * (event.deltaY > 0 ? 1.08 : 0.92)));
       self._updateCamera();
+      document.body.classList.remove("view-lock");
     }, { passive: false });
 
     canvas.addEventListener("touchstart", function (event) {
+      lockPage(event);
       if (event.touches.length === 2) {
         const a = event.touches[0];
         const b = event.touches[1];
         pinch = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
       }
-    }, { passive: true });
+    }, { passive: false });
     canvas.addEventListener("touchmove", function (event) {
+      lockPage(event);
       if (event.touches.length === 2) {
-        event.preventDefault();
         const a = event.touches[0];
         const b = event.touches[1];
         const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
@@ -100,6 +117,8 @@
         pinch = dist;
       }
     }, { passive: false });
+    canvas.addEventListener("touchend", unlockPage, { passive: false });
+    canvas.addEventListener("touchcancel", unlockPage, { passive: false });
 
     window.addEventListener("resize", function () { self.resize(); });
   };
@@ -139,6 +158,7 @@
       if (child.material) child.material.dispose();
     }
     const env = model.envelope;
+    this._cargoHalf = env.cargoBreadth / 2;
     this.grid.position.set(env.L / 2, 0, 0);
     if (!this._framed) {
       this.target.set(env.L / 2, env.D / 2, 0);
@@ -163,35 +183,59 @@
       mesh.position.set(solid.x, solid.y, solid.z);
       mesh.userData.role = solid.role;
       mesh.userData.group = solid.group;
+      mesh.userData.region = solid.region;
+      mesh.userData.band = solid.band;
       self.group.add(mesh);
     });
 
-    function addVolume(sx, sy, sz, x, y, z, color) {
+    function addVolume(sx, sy, sz, x, y, z, color, region, band) {
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(sx, sy, sz),
         new THREE.MeshLambertMaterial({ color: color, transparent: true, opacity: 0.16, depthWrite: false })
       );
       mesh.position.set(x, y, z);
       mesh.userData.role = "volume";
+      mesh.userData.region = region;
+      mesh.userData.band = band;
       self.group.add(mesh);
     }
-    addVolume(env.L * 0.98, env.cargoHeight * 0.96, env.cargoBreadth * 0.96, env.L / 2, env.dbHeight + env.cargoHeight / 2, 0, COLORS.cargo);
-    addVolume(env.L * 0.98, env.cargoHeight * 0.96, env.wingWidth * 0.9, env.L / 2, env.dbHeight + env.cargoHeight / 2, env.cargoBreadth / 2 + env.wingWidth / 2, COLORS.wing);
-    addVolume(env.L * 0.98, env.cargoHeight * 0.96, env.wingWidth * 0.9, env.L / 2, env.dbHeight + env.cargoHeight / 2, -(env.cargoBreadth / 2 + env.wingWidth / 2), COLORS.wing);
-    addVolume(env.L * 0.98, env.dbHeight * 0.9, env.B * 0.96, env.L / 2, env.dbHeight / 2, 0, COLORS.db);
+    addVolume(env.L * 0.98, env.cargoHeight * 0.96, env.cargoBreadth * 0.96, env.L / 2, env.dbHeight + env.cargoHeight / 2, 0, COLORS.cargo, "cargo", "hold");
+    addVolume(env.L * 0.98, env.cargoHeight * 0.96, env.wingWidth * 0.9, env.L / 2, env.dbHeight + env.cargoHeight / 2, env.cargoBreadth / 2 + env.wingWidth / 2, COLORS.wing, "wingStarboard", "hold");
+    addVolume(env.L * 0.98, env.cargoHeight * 0.96, env.wingWidth * 0.9, env.L / 2, env.dbHeight + env.cargoHeight / 2, -(env.cargoBreadth / 2 + env.wingWidth / 2), COLORS.wing, "wingPort", "hold");
+    addVolume(env.L * 0.98, env.dbHeight * 0.9, env.B * 0.96, env.L / 2, env.dbHeight / 2, 0, COLORS.db, "bottom", "db");
 
     this.applyVisibility();
     this._updateCamera();
   };
 
+  CargoViewer.prototype._regionVisible = function (mesh, filter) {
+    if (!filter || filter === "all") return true;
+    const region = mesh.userData.region;
+    const band = mesh.userData.band;
+    const group = mesh.userData.group;
+    if (filter === "bottom") return band === "db" || region === "bottom";
+    if (filter === "deck") return band === "deck" || region === "deck";
+    if (filter === "cargo") {
+      if (region === "cargo" || group === "sideInnerHull") return true;
+      if (band === "deck") return Math.abs(mesh.position.z) <= this._cargoHalf + 0.05;
+      return false;
+    }
+    if (filter === "wingPort") return region === "wingPort";
+    if (filter === "wingStarboard") return region === "wingStarboard";
+    return true;
+  };
+
   CargoViewer.prototype.applyVisibility = function () {
     const vis = this.visibility;
+    const self = this;
     this.group.children.forEach(function (mesh) {
       const role = mesh.userData.role;
-      if (role === "outer") mesh.visible = vis.outer;
-      else if (role === "inner") mesh.visible = vis.inner;
-      else if (role === "structure" || role === "deep") mesh.visible = vis.structure;
-      else if (role === "volume") mesh.visible = vis.volumes;
+      let shown = self._regionVisible(mesh, vis.region);
+      if (role === "outer") shown = shown && vis.outer;
+      else if (role === "inner") shown = shown && vis.inner;
+      else if (role === "structure" || role === "deep") shown = shown && vis.structure;
+      else if (role === "volume") shown = shown && vis.volumes;
+      mesh.visible = shown;
     });
   };
 

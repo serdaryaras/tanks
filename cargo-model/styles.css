@@ -81,7 +81,7 @@ label {
   color: var(--muted);
 }
 
-input[type="number"] {
+input[type="number"], select {
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -89,6 +89,23 @@ input[type="number"] {
   font: inherit;
   color: var(--text);
   background: #f8fbfe;
+}
+
+.readonly {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 8px;
+  color: var(--text);
+  background: #eef3f8;
+}
+
+section label + label { margin-top: 8px; }
+
+body.view-lock {
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 .check {
@@ -164,6 +181,9 @@ input[type="number"] {
   border-radius: 10px;
   background: #d9e4ef;
   touch-action: none;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .warnings {
