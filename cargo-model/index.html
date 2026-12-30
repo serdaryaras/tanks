@@ -8,10 +8,25 @@
   </head>
   <body>
     <header class="top">
-      <nav class="page-nav">
-        <a href="index.html" aria-current="page">Geometry</a>
-        <a href="isi-kaybi.html">Heat loss</a>
-      </nav>
+      <div class="toolbar">
+        <nav class="page-nav">
+          <a href="index.html" aria-current="page">Geometry</a>
+          <a href="isi-kaybi.html">Heat loss</a>
+        </nav>
+        <span class="toolbar-gap" aria-hidden="true"></span>
+        <div class="btn-row">
+          <button type="button" id="btnWriteFile" class="btn">Write to file</button>
+          <button type="button" id="btnReadFile" class="btn secondary">Read from file</button>
+          <button type="button" id="btnPdf" class="btn">PDF</button>
+          <input id="projectFile" type="file" accept="application/json,.json" hidden />
+        </div>
+        <span class="toolbar-gap" aria-hidden="true"></span>
+        <div class="btn-row">
+          <button type="button" id="btnHideOuter" class="btn">Hide outer shell</button>
+          <button type="button" id="btnReset" class="btn">Restore defaults</button>
+          <button type="button" id="btnExport" class="btn secondary">Download model data</button>
+        </div>
+      </div>
       <div class="brand-row">
         <img class="brand-logo" src="../assets/arti-logo.jpg" alt="ARTI Engineering" />
         <div>
@@ -24,12 +39,6 @@
         <label>Project name
           <input id="projectName" type="text" value="Project" />
         </label>
-        <div class="btn-row">
-          <button type="button" id="btnWriteFile" class="btn">Write to file</button>
-          <button type="button" id="btnReadFile" class="btn secondary">Read from file</button>
-          <button type="button" id="btnPdf" class="btn">PDF</button>
-          <input id="projectFile" type="file" accept="application/json,.json" hidden />
-        </div>
         <p id="projectFileStatus" class="file-status hidden"></p>
       </div>
     </header>
@@ -79,11 +88,6 @@
             <label class="check"><input id="visVolumes" type="checkbox" /> Tank volumes</label>
           </div>
           <p class="hint">Drag to rotate. Use the wheel or two fingers to zoom. Scrolling over the 3D view does not scroll the page. Hide the outer shell to see the internal structure. The region filter keeps the plating, structure, and inputs of the selected space; hiding the outer shell still works with that filter. Deck members are outside the plating. The six faces of the cargo tank are framed by the frame grid; the grid is not a structural member. Forward and aft bulkhead members are on the compartment side, and longitudinal members run in the height direction.</p>
-          <div class="btn-row">
-            <button type="button" id="btnHideOuter" class="btn">Hide outer shell</button>
-            <button type="button" id="btnReset" class="btn">Restore defaults</button>
-            <button type="button" id="btnExport" class="btn secondary">Download model data</button>
-          </div>
         </section>
         <section>
           <h2>Members</h2>

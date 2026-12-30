@@ -34,16 +34,33 @@ html, body {
   align-items: flex-start;
 }
 
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.toolbar-gap {
+  flex: 0 0 18px;
+  width: 18px;
+  height: var(--control-h);
+}
+
 .page-nav {
   display: flex;
   gap: 8px;
   align-self: flex-start;
+  align-items: center;
 }
 
 .page-nav a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: var(--control-h);
+  height: var(--control-h);
   padding: 0 12px;
   border-radius: 8px;
   border: 1px solid var(--line);
@@ -346,15 +363,19 @@ body.view-lock {
 .btn-row {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   margin-top: 8px;
 }
+
+.toolbar .btn-row { margin-top: 0; }
 
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: var(--control-h);
+  height: var(--control-h);
   margin: 0;
   border: 0;
   border-radius: 8px;
@@ -488,6 +509,42 @@ th, td {
 #surfaceTable .trace strong {
   color: var(--text);
   font-weight: 600;
+}
+
+.comparison-table th,
+.comparison-table td {
+  white-space: normal;
+  vertical-align: top;
+  min-width: 92px;
+}
+
+.comparison-table .unit {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 11px;
+}
+
+.comparison-table td.highest {
+  background: #fff4d6;
+}
+
+.comparison-table .highest-label {
+  color: #8a4b12;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.comparison-table td.unavailable {
+  color: var(--muted);
+}
+
+.comparison-summary {
+  margin: 8px 0 12px;
+}
+
+.comparison-summary .warn {
+  color: var(--warn);
 }
 
 @media (max-width: 900px) {

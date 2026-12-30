@@ -33,6 +33,8 @@
     return state;
   }
 
+  let customTemperatures = {};
+
   function readHeatLoss() {
     const heat = CargoProjectStore.defaultHeatLoss();
     HEAT_IDS.forEach(function (id) {
@@ -40,6 +42,7 @@
     });
     heat.cargoId = cargoSelect.value;
     heat.tCargoAuto = document.getElementById("tCargo").dataset.auto === "1";
+    heat.customTemperatures = customTemperatures;
     return heat;
   }
 
@@ -59,7 +62,84 @@
       document.getElementById(id).value = saved[id];
     });
     document.getElementById("tCargo").dataset.auto = saved.tCargoAuto ? "1" : "0";
+    customTemperatures = saved.customTemperatures && typeof saved.customTemperatures === "object" ? saved.customTemperatures : {};
     setCargoTemperature();
+  }
+
+  function fmtFixed(n, digits) {
+    return Number(n).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  }
+
+  function isHighest(value, max) {
+    return value != null && max != null && Math.abs(value - max) <= 1e-8 * Math.max(1, Math.abs(max));
+  }
+
+  function heatCell(available, kw, max) {
+    if (!available) return '<td class="unavailable">Unavailable</td>';
+    const high = isHighest(kw, max);
+    return '<td class="' + (high ? "highest" : "") + '"><div>' + fmtFixed(HeatLossEngine.kcalPerHour(kw), 0) + ' kcal/h</div><div>' + fmtFixed(kw, 2) + ' kW</div>' + (high ? '<div class="highest-label">Highest</div>' : "") + "</td>";
+  }
+
+  function comparisonInput(model, draft, fill) {
+    const overrides = {};
+    const rho = readNumber("rho");
+    const beta = readNumber("beta");
+    const viscosityCs = readNumber("viscosityCs");
+    if (rho > 0) overrides.rho = rho;
+    if (beta > 0) overrides.beta = beta;
+    if (viscosityCs > 0) overrides.viscosityCs = viscosityCs;
+    return {
+      model: model,
+      draft: draft,
+      fill: fill,
+      tAir: readNumber("tAir"),
+      tSea: readNumber("tSea"),
+      tFwd: readNumber("tFwd"),
+      tAft: readNumber("tAft"),
+      windSpeed: readNumber("windSpeed"),
+      shipSpeed: readNumber("shipSpeed"),
+      salinity: readNumber("salinity"),
+      lambdaSteel: readNumber("lambdaSteel"),
+      emissivity: readNumber("emissivity"),
+      coilDistanceMm: readNumber("coilDistanceMm"),
+      selectedCargoId: cargoSelect.value,
+      overrides: overrides,
+      molassesType: document.getElementById("molassesType").value,
+      brix: readNumber("brix"),
+      customTemperatures: customTemperatures
+    };
+  }
+
+  function renderComparison(model, draft, fill) {
+    const comparison = HeatLossEngine.compare(comparisonInput(model, draft, fill));
+    window.cargoHeatLossComparison = comparison;
+    const summary = document.getElementById("comparisonSummary");
+    const table = document.getElementById("comparisonTable");
+    const bits = [];
+    if (comparison.winners.length && comparison.totalMax != null) {
+      bits.push("<p><strong>Highest total heat loss: " + comparison.winners.join(", ") + "</strong></p>");
+      bits.push("<p>" + fmtFixed(HeatLossEngine.kcalPerHour(comparison.totalMax), 0) + " kcal/h · " + fmtFixed(comparison.totalMax, 2) + " kW</p>");
+    } else {
+      bits.push("<p>No cargo has a total heat loss.</p>");
+    }
+    if (comparison.unavailable.length) {
+      bits.push('<p class="warn">Some cargoes have no total. The highest values are based on the available results.</p>');
+      bits.push("<ul>" + comparison.unavailable.map(function (row) {
+        return "<li><strong>" + row.label + ":</strong> " + row.reasons.join(" ") + "</li>";
+      }).join("") + "</ul>");
+    }
+    summary.innerHTML = '<div class="comparison-summary">' + bits.join("") + "</div>";
+    const head = "<thead><tr><th>Cargo</th>" + comparison.surfaces.map(function (surface) {
+      return "<th>" + surface.label + '<span class="unit">' + fmt(surface.area, 1) + " m²</span></th>";
+    }).join("") + "<th>Total heat loss</th></tr></thead>";
+    const body = "<tbody>" + comparison.rows.map(function (row) {
+      const temp = Number.isFinite(row.tCargo) ? (fmt(row.tCargo, row.tCargo % 1 === 0 ? 0 : 1) + " °C" + (row.custom ? " (custom)" : "")) : "Temperature missing";
+      return "<tr><th>" + row.label + '<span class="unit">' + temp + "</span></th>"
+        + row.surfaces.map(function (surface, index) { return heatCell(surface.available, surface.qKw, comparison.surfaceMax[index]); }).join("")
+        + heatCell(row.totalAvailable, row.totalKw, comparison.totalMax)
+        + "</tr>";
+    }).join("") + "</tbody>";
+    table.innerHTML = head + body;
   }
 
   function setCargoTemperature() {
@@ -233,16 +313,28 @@
     });
     warnings.innerHTML = items.map(function (item) { return "<li>" + item + "</li>"; }).join("");
     window.cargoHeatLossResult = result;
+    renderComparison(model, draft, fill);
     saveHeatLoss();
   }
 
   cargoSelect.addEventListener("change", function () {
-    document.getElementById("tCargo").dataset.auto = "1";
+    const custom = customTemperatures[cargoSelect.value];
+    const field = document.getElementById("tCargo");
+    if (custom != null && custom !== "") {
+      field.value = custom;
+      field.dataset.auto = "0";
+    } else {
+      field.dataset.auto = "1";
+      field.value = "";
+    }
     setCargoTemperature();
     calculate();
   });
   document.getElementById("tCargo").addEventListener("input", function () {
-    document.getElementById("tCargo").dataset.auto = "0";
+    const field = document.getElementById("tCargo");
+    field.dataset.auto = "0";
+    if (field.value === "") delete customTemperatures[cargoSelect.value];
+    else customTemperatures[cargoSelect.value] = field.value;
   });
   ["draft", "tAir", "tSea", "fill", "tCargo", "tFwd", "tAft", "windSpeed", "shipSpeed", "brix", "rho", "beta", "viscosityCs", "coilDistanceMm", "emissivity", "lambdaSteel", "salinity"].forEach(function (id) {
     document.getElementById(id).addEventListener("input", calculate);

@@ -221,6 +221,79 @@
     };
   }
 
+  function fmtFixed(n, digits) {
+    return Number(n).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  }
+
+  function isHighest(value, max) {
+    return value != null && max != null && Math.abs(value - max) <= 1e-8 * Math.max(1, Math.abs(max));
+  }
+
+  function comparisonHtml(project) {
+    const heat = project.heatLoss;
+    const fillPct = numberOrNaN(heat.fill);
+    const overrides = {};
+    const rho = numberOrNaN(heat.rho);
+    const beta = numberOrNaN(heat.beta);
+    const viscosityCs = numberOrNaN(heat.viscosityCs);
+    if (rho > 0) overrides.rho = rho;
+    if (beta > 0) overrides.beta = beta;
+    if (viscosityCs > 0) overrides.viscosityCs = viscosityCs;
+    const comparison = HeatLossEngine.compare({
+      model: CargoModel.build(project.geometry),
+      draft: numberOrNaN(heat.draft),
+      fill: Number.isFinite(fillPct) ? fillPct / 100 : NaN,
+      tAir: numberOrNaN(heat.tAir),
+      tSea: numberOrNaN(heat.tSea),
+      tFwd: numberOrNaN(heat.tFwd),
+      tAft: numberOrNaN(heat.tAft),
+      windSpeed: numberOrNaN(heat.windSpeed),
+      shipSpeed: numberOrNaN(heat.shipSpeed),
+      salinity: numberOrNaN(heat.salinity),
+      lambdaSteel: numberOrNaN(heat.lambdaSteel),
+      emissivity: numberOrNaN(heat.emissivity),
+      coilDistanceMm: numberOrNaN(heat.coilDistanceMm),
+      selectedCargoId: heat.cargoId,
+      overrides: overrides,
+      molassesType: heat.molassesType,
+      brix: numberOrNaN(heat.brix),
+      customTemperatures: heat.customTemperatures || {}
+    });
+    let summary = "";
+    if (comparison.winners.length && comparison.totalMax != null) {
+      summary += "<p><strong>Highest total heat loss: " + escapeHtml(comparison.winners.join(", ")) + "</strong></p>";
+      summary += "<p>" + escapeHtml(fmtFixed(HeatLossEngine.kcalPerHour(comparison.totalMax), 0)) + " kcal/h · " + escapeHtml(fmtFixed(comparison.totalMax, 2)) + " kW</p>";
+    } else {
+      summary += "<p>No cargo has a total heat loss.</p>";
+    }
+    if (comparison.unavailable.length) {
+      summary += "<p>Some cargoes have no total. The highest values are based on the available results.</p><ul>"
+        + comparison.unavailable.map(function (row) {
+          return "<li><strong>" + escapeHtml(row.label) + ":</strong> " + escapeHtml(row.reasons.join(" ")) + "</li>";
+        }).join("")
+        + "</ul>";
+    }
+    function cell(available, kw, max) {
+      if (!available) return "<td>Unavailable</td>";
+      const high = isHighest(kw, max);
+      return "<td" + (high ? " style=\"background:#fff4d6\"" : "") + ">" + escapeHtml(fmtFixed(HeatLossEngine.kcalPerHour(kw), 0)) + " kcal/h<br>" + escapeHtml(fmtFixed(kw, 2)) + " kW" + (high ? "<br>Highest" : "") + "</td>";
+    }
+    const head = "<tr><th>Cargo</th>" + comparison.surfaces.map(function (surface) {
+      return "<th>" + escapeHtml(surface.label) + "<br>" + escapeHtml(fmt(surface.area, 1)) + " m²</th>";
+    }).join("") + "<th>Total heat loss</th></tr>";
+    const body = comparison.rows.map(function (row) {
+      const temp = Number.isFinite(row.tCargo) ? (fmt(row.tCargo, row.tCargo % 1 === 0 ? 0 : 1) + " °C" + (row.custom ? " (custom)" : "")) : "Temperature missing";
+      return "<tr><th>" + escapeHtml(row.label) + "<br>" + escapeHtml(temp) + "</th>"
+        + row.surfaces.map(function (surface, index) { return cell(surface.available, surface.qKw, comparison.surfaceMax[index]); }).join("")
+        + cell(row.totalAvailable, row.totalKw, comparison.totalMax)
+        + "</tr>";
+    }).join("");
+    return "<h2>Comparison of all cargoes</h2>" + summary
+      + "<h2>Heat loss through each surface</h2>"
+      + "<table class=\"comparison\"><thead>" + head + "</thead><tbody>" + body + "</tbody></table>"
+      + "<p>The temperature below each cargo name is the HeatlossTNO unloading temperature, unless a cargo-specific temperature was entered. A stopped surface or cargo is Unavailable.</p>";
+  }
+
   function buildReportHtml(logo, project) {
     const calc = calculateSaved(project);
     const block = resultBlock(calc);
@@ -233,18 +306,21 @@
       + "h1{margin:0;font-size:22px;} h2{margin:18px 0 8px;font-size:16px;}"
       + "p{margin:4px 0;} table{border-collapse:collapse;width:100%;margin-top:6px;}"
       + "th,td{border:1px solid #c5d4e4;padding:4px 6px;text-align:left;vertical-align:top;font-size:12px;}"
-      + "th{width:38%;background:#f4f7fb;font-weight:600;}"
+      + "th{background:#f4f7fb;font-weight:600;}"
+      + "table.kv th{width:38%;}"
+      + "table.comparison th,table.comparison td{font-size:10px;}"
       + ".total{font-size:16px;font-weight:600;}"
       + "@media print{body{margin:12px;} img{height:56px;}}"
       + "</style></head><body>"
       + "<header><img src=\"" + logo + "\" alt=\"ARTI Engineering\" /><div><p>ARTI Engineering</p><h1>Cargo-region report</h1><p>Project name: " + escapeHtml(name) + "</p><p>" + escapeHtml(when) + "</p></div></header>"
-      + "<h2>Geometry inputs</h2><table><tbody>" + rowsHtml(geometryRows(project.geometry)) + "</tbody></table>"
-      + "<h2>Heat-loss inputs</h2><table><tbody>" + rowsHtml(heatRows(project.heatLoss)) + "</tbody></table>"
+      + "<h2>Geometry inputs</h2><table class=\"kv\"><tbody>" + rowsHtml(geometryRows(project.geometry)) + "</tbody></table>"
+      + "<h2>Heat-loss inputs</h2><table class=\"kv\"><tbody>" + rowsHtml(heatRows(project.heatLoss)) + "</tbody></table>"
       + "<h2>Draft split</h2>" + block.split
       + "<h2>Heat-loss results</h2><p class=\"total\">" + escapeHtml(block.total) + "</p>"
       + (block.phase ? "<p>Paraffin / solidification: " + escapeHtml(block.phase) + "</p>" : "")
       + "<table><thead><tr><th>Surface</th><th>Area m²</th><th>kW</th><th>Status</th></tr></thead><tbody>" + block.surfaces + "</tbody></table>"
       + "<h2>Warnings</h2><ul>" + block.warnings.map(function (item) { return "<li>" + escapeHtml(item) + "</li>"; }).join("") + "</ul>"
+      + comparisonHtml(project)
       + "</body></html>";
   }
 

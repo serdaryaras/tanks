@@ -28,7 +28,8 @@
     coilDistanceMm: "200",
     emissivity: "0.90",
     lambdaSteel: "52",
-    salinity: "35"
+    salinity: "35",
+    customTemperatures: {}
   };
 
   function clone(value) {
@@ -81,9 +82,16 @@
     const heat = clone(HEAT_DEFAULTS);
     if (!saved || typeof saved !== "object") return heat;
     Object.keys(HEAT_DEFAULTS).forEach(function (key) {
-      if (saved[key] == null) return;
+      if (key === "customTemperatures" || saved[key] == null) return;
       heat[key] = key === "tCargoAuto" ? !!saved[key] : String(saved[key]);
     });
+    heat.customTemperatures = {};
+    if (saved.customTemperatures && typeof saved.customTemperatures === "object") {
+      Object.keys(saved.customTemperatures).forEach(function (id) {
+        if (saved.customTemperatures[id] == null || saved.customTemperatures[id] === "") return;
+        heat.customTemperatures[id] = String(saved.customTemperatures[id]);
+      });
+    }
     return heat;
   }
 

@@ -8,10 +8,23 @@
   </head>
   <body>
     <header class="top">
-      <nav class="page-nav">
-        <a href="index.html">Geometry</a>
-        <a href="isi-kaybi.html" aria-current="page">Heat loss</a>
-      </nav>
+      <div class="toolbar">
+        <nav class="page-nav">
+          <a href="index.html">Geometry</a>
+          <a href="isi-kaybi.html" aria-current="page">Heat loss</a>
+        </nav>
+        <span class="toolbar-gap" aria-hidden="true"></span>
+        <div class="btn-row">
+          <button type="button" id="btnWriteFile" class="btn">Write to file</button>
+          <button type="button" id="btnReadFile" class="btn secondary">Read from file</button>
+          <button type="button" id="btnPdf" class="btn">PDF</button>
+          <input id="projectFile" type="file" accept="application/json,.json" hidden />
+        </div>
+        <span class="toolbar-gap" aria-hidden="true"></span>
+        <div class="btn-row">
+          <button type="button" id="btnCalc" class="btn">Calculate</button>
+        </div>
+      </div>
       <div class="brand-row">
         <img class="brand-logo" src="../assets/arti-logo.jpg" alt="ARTI Engineering" />
         <div>
@@ -23,12 +36,6 @@
         <label>Project name
           <input id="projectName" type="text" value="Project" />
         </label>
-        <div class="btn-row">
-          <button type="button" id="btnWriteFile" class="btn">Write to file</button>
-          <button type="button" id="btnReadFile" class="btn secondary">Read from file</button>
-          <button type="button" id="btnPdf" class="btn">PDF</button>
-          <input id="projectFile" type="file" accept="application/json,.json" hidden />
-        </div>
         <p id="projectFileStatus" class="file-status hidden"></p>
       </div>
     </header>
@@ -126,9 +133,6 @@
             </label>
           </div>
           <p class="provisional" id="emissivitySource">Emissivity 0.90: BS 5422:2009 surface-emissivity table, as reproduced in Rockwool, The thickness of Rockwool insulation, “Steel, black painted”. The same table gives paint of other colours 0.90, white paint 0.85, and black paint 0.95. Unpainted-steel 0.2 from Pachis is not used. Steel λ = 52 W/mK is the Pachis 2018 p. 38 value and is a provisional default. Salinity 35 g/kg is a provisional default. Seawater properties use Sharqawy, Lienhard and Zubair 2010. The equations used here are applied only for 0 &lt; temperature &lt; 180 °C and 0 &lt; salinity &lt; 150 g/kg. If the entered seawater temperature is below the UNESCO/Millero freezing point, seawater-contact surfaces stop. At salinity 35 the UNESCO table freezing point is −1.922 °C.</p>
-          <div class="btn-row">
-            <button type="button" id="btnCalc" class="btn">Calculate</button>
-          </div>
         </section>
         <section>
           <h2>Geometry summary</h2>
@@ -147,6 +151,13 @@
           <div class="table-wrap"><table id="surfaceTable"></table></div>
           <h3>Warnings and stopped items</h3>
           <ul class="assumptions" id="warningList"></ul>
+          <section id="cargoComparison">
+            <h2>Comparison of all cargoes</h2>
+            <div id="comparisonSummary"></div>
+            <h2>Heat loss through each surface</h2>
+            <div class="table-wrap"><table id="comparisonTable" class="comparison-table"></table></div>
+            <p class="hint">The temperature below each cargo name is the HeatlossTNO unloading temperature, unless a cargo-specific temperature was entered. A stopped surface or cargo is Unavailable. The highest available value in each column is marked Highest.</p>
+          </section>
         </section>
       </main>
     </div>

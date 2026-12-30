@@ -1237,10 +1237,177 @@
     };
   }
 
+  const KCAL_J = 4186.8;
+  const SURFACE_ORDER = [
+    "port-wet", "port-dry", "port-ullage-wet", "port-ullage-dry",
+    "starboard-wet", "starboard-dry", "starboard-ullage-wet", "starboard-ullage-dry",
+    "bottom", "deck", "forward", "aft"
+  ];
+
+  function kcalPerHour(kw) {
+    return kw * 3600000 / KCAL_J;
+  }
+
+  function comparisonTemperature(cargo, customTemperatures) {
+    const custom = customTemperatures && customTemperatures[cargo.id];
+    const customNumber = custom === "" || custom == null ? NaN : Number(custom);
+    if (Number.isFinite(customNumber)) return { tCargo: customNumber, custom: true };
+    return { tCargo: cargo.unloading, custom: false };
+  }
+
+  function comparisonOverrides(cargoId, input) {
+    const overrides = {};
+    if (input.selectedCargoId === cargoId) {
+      const entered = input.overrides || {};
+      if (entered.rho > 0) overrides.rho = entered.rho;
+      if (entered.beta > 0) overrides.beta = entered.beta;
+      if (entered.viscosityCs > 0) overrides.viscosityCs = entered.viscosityCs;
+    }
+    if (cargoId === "palm-oil") overrides.palmProduct = "palm-oil";
+    if (cargoId === "molasses") {
+      overrides.molassesType = input.molassesType || "";
+      if (input.brix > 0) overrides.brix = input.brix;
+    }
+    return overrides;
+  }
+
+  function compare(input) {
+    const model = input.model;
+    const fill = input.fill;
+    const draft = input.draft;
+    const areas = Number.isFinite(fill) ? areasFromModel(model, Number.isFinite(draft) ? draft : 0, fill) : null;
+    const surfaceIds = [];
+    if (areas) {
+      SURFACE_ORDER.forEach(function (id) {
+        const patch = id === "port-wet" ? areas.portLiquidWet
+          : id === "port-dry" ? areas.portLiquidDry
+          : id === "port-ullage-wet" ? areas.portUllageWet
+          : id === "port-ullage-dry" ? areas.portUllageDry
+          : id === "starboard-wet" ? areas.starboardLiquidWet
+          : id === "starboard-dry" ? areas.starboardLiquidDry
+          : id === "starboard-ullage-wet" ? areas.starboardUllageWet
+          : id === "starboard-ullage-dry" ? areas.starboardUllageDry
+          : id === "bottom" ? areas.bottom
+          : id === "deck" ? areas.deck
+          : id === "forward" ? areas.forward
+          : areas.aft;
+        const ullage = id.indexOf("ullage") >= 0;
+        if (ullage && !(areas.portUllage.area > 1e-6)) return;
+        if (ullage && !(patch && patch.area > 1e-9)) return;
+        if (patch) surfaceIds.push({ id: id, label: patch.label || id, area: patch.area });
+      });
+    }
+    const labelById = {
+      "port-wet": "Port side, seawater",
+      "port-dry": "Port side, air",
+      "port-ullage-wet": "Port ullage, seawater",
+      "port-ullage-dry": "Port ullage, air",
+      "starboard-wet": "Starboard side, seawater",
+      "starboard-dry": "Starboard side, air",
+      "starboard-ullage-wet": "Starboard ullage, seawater",
+      "starboard-ullage-dry": "Starboard ullage, air",
+      bottom: "Bottom",
+      deck: "Deck",
+      forward: "Forward bulkhead / forward compartment",
+      aft: "Aft bulkhead / aft compartment"
+    };
+    surfaceIds.forEach(function (surface) { surface.label = labelById[surface.id] || surface.label; });
+
+    const rows = Cargoes.CARGOS.map(function (cargo) {
+      const temp = comparisonTemperature(cargo, input.customTemperatures);
+      const overrides = comparisonOverrides(cargo.id, input);
+      const result = calculate({
+        model: model,
+        draft: draft,
+        tAir: input.tAir,
+        tSea: input.tSea,
+        tFwd: input.tFwd,
+        tAft: input.tAft,
+        windSpeed: input.windSpeed,
+        shipSpeed: input.shipSpeed,
+        cargoId: cargo.id,
+        tCargo: temp.tCargo,
+        fill: fill,
+        salinity: input.salinity,
+        lambdaSteel: input.lambdaSteel,
+        emissivity: input.emissivity,
+        coilDistanceMm: input.coilDistanceMm,
+        overrides: overrides
+      });
+      const byId = {};
+      (result.surfaces || []).forEach(function (row) { byId[row.id] = row; });
+      const surfaces = surfaceIds.map(function (surface) {
+        const row = byId[surface.id];
+        if (row && row.status !== "stopped" && Number.isFinite(row.qKw)) {
+          return { id: surface.id, available: true, qKw: row.qKw, kcalH: kcalPerHour(row.qKw) };
+        }
+        const reason = row && row.reason ? row.reason : (result.reason || ((result.missing && result.missing.length) ? ("Missing input or property: " + result.missing.join(", ") + ".") : "This surface was not calculated."));
+        return { id: surface.id, available: false, reason: reason };
+      });
+      const totalAvailable = !!(result.complete && Number.isFinite(result.totalKw));
+      const reasons = [];
+      function addReason(text) {
+        if (!text || reasons.indexOf(text) >= 0) return;
+        reasons.push(text);
+      }
+      if (cargo.id === "molasses" && (!(overrides.molassesType === "cane" || overrides.molassesType === "beet") || !(overrides.brix > 0))) {
+        addReason("Molasses type and Brix are required.");
+      }
+      if (result.missing && result.missing.length) addReason("Missing input or property: " + result.missing.join(", ") + ".");
+      const stoppedLabels = {};
+      surfaces.forEach(function (surface, index) {
+        if (surface.available || !surface.reason) return;
+        const key = String(surface.reason).replace(/Inner wall [0-9.]+ °C, cargo [0-9.]+ °C\.\s*/g, "").replace(/\s+/g, " ").trim();
+        if (!stoppedLabels[key]) stoppedLabels[key] = [];
+        stoppedLabels[key].push(surfaceIds[index].label);
+      });
+      Object.keys(stoppedLabels).forEach(function (reason) {
+        if ((result.missing || []).length && reason.indexOf("Missing input or property") >= 0) return;
+        addReason(stoppedLabels[reason].join(", ") + ": " + reason);
+      });
+      if (!totalAvailable && !(result.surfaces && result.surfaces.length)) addReason(result.reason);
+      return {
+        cargoId: cargo.id,
+        label: cargo.label,
+        tCargo: temp.tCargo,
+        custom: temp.custom,
+        surfaces: surfaces,
+        totalAvailable: totalAvailable,
+        totalKw: totalAvailable ? result.totalKw : null,
+        totalKcalH: totalAvailable ? kcalPerHour(result.totalKw) : null,
+        reasons: reasons
+      };
+    });
+
+    function highest(values) {
+      const valid = values.filter(function (value) { return value != null && Number.isFinite(value); });
+      if (!valid.length) return null;
+      return Math.max.apply(null, valid);
+    }
+    const surfaceMax = surfaceIds.map(function (surface, index) {
+      return highest(rows.map(function (row) { return row.surfaces[index].available ? row.surfaces[index].qKw : null; }));
+    });
+    const totalMax = highest(rows.map(function (row) { return row.totalAvailable ? row.totalKw : null; }));
+    const winners = rows.filter(function (row) { return row.totalAvailable && totalMax != null && Math.abs(row.totalKw - totalMax) <= 1e-8 * Math.max(1, Math.abs(totalMax)); });
+    const unavailable = rows.filter(function (row) { return !row.totalAvailable; }).map(function (row) {
+      return { cargoId: row.cargoId, label: row.label, reasons: row.reasons };
+    });
+    return {
+      surfaces: surfaceIds,
+      rows: rows,
+      surfaceMax: surfaceMax,
+      totalMax: totalMax,
+      winners: winners.map(function (row) { return row.label; }),
+      unavailable: unavailable
+    };
+  }
+
   root.HeatLossEngine = {
     calculate: calculate,
+    compare: compare,
     areasFromModel: areasFromModel,
     seawaterProps: seawaterProps,
-    airProps: airProps
+    airProps: airProps,
+    kcalPerHour: kcalPerHour
   };
 })(typeof window !== "undefined" ? window : globalThis);

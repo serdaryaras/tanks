@@ -43,7 +43,19 @@ assert(html.indexOf('class="page-nav"') >= 0 && html.indexOf(">Geometry<") >= 0 
   assert(page.indexOf('id="projectName"') >= 0, "both cargo-model pages must have a project name field");
   assert(page.indexOf(">Write to file<") >= 0 && page.indexOf(">Read from file<") >= 0 && page.indexOf(">PDF<") >= 0, "both cargo-model pages must have Write to file, Read from file, and PDF");
   assert(page.indexOf("project-store.js") >= 0 && page.indexOf("project-ui.js") >= 0, "both cargo-model pages must load the shared project store");
+  const order = ["Geometry", "Heat loss", "Write to file", "Read from file", "PDF"];
+  let cursor = page.indexOf('class="toolbar"');
+  assert(cursor >= 0, "both cargo-model pages must place the buttons in one toolbar");
+  order.forEach(function (label) {
+    const at = page.indexOf(label, cursor);
+    assert(at > cursor, label + " must follow the previous toolbar control");
+    cursor = at;
+  });
 });
+assert(geometryHtml.indexOf("Download model data") > geometryHtml.indexOf(">PDF<"), "geometry actions must follow PDF");
+assert(html.indexOf(">Calculate<") > html.indexOf(">PDF<"), "Calculate must follow PDF");
+assert(html.indexOf("Comparison of all cargoes") >= 0 && html.indexOf("Heat loss through each surface") >= 0, "the heat-loss page must show the cargo comparison");
+assert(html.indexOf("Heating coil length") < 0, "the comparison must not add a heating-coil length column");
 const css = fs.readFileSync(path.join(dir, "styles.css"), "utf8");
 assert(css.indexOf("align-items: flex-start") >= 0 && css.indexOf("align-self: flex-start") >= 0, "page selection must stay on the left");
 
@@ -330,6 +342,40 @@ const fwdMembers = model.solids.filter(function (s) { return s.group === "fwdBul
 const aftMembers = model.solids.filter(function (s) { return s.group === "aftBulkheadLongs" || s.group === "aftBulkheadTrans"; });
 assert(fwdMembers.length > 0 && fwdMembers.every(function (s) { return s.x > model.envelope.L; }), "forward bulkhead members must be in the forward compartment");
 assert(aftMembers.length > 0 && aftMembers.every(function (s) { return s.x < 0; }), "aft bulkhead members must be in the aft compartment");
+
+const comparison = context.HeatLossEngine.compare({
+  model: model,
+  draft: 4.5,
+  fill: 0.98,
+  tAir: 15,
+  tSea: 10,
+  tFwd: 15,
+  tAft: 15,
+  windSpeed: 5,
+  shipSpeed: 1.5,
+  salinity: 35,
+  lambdaSteel: 52,
+  emissivity: 0.9,
+  coilDistanceMm: 200,
+  selectedCargoId: "crude-oil",
+  overrides: {},
+  molassesType: "",
+  brix: NaN,
+  customTemperatures: {}
+});
+assert(comparison.rows.length === 11, "the comparison must include all 11 cargoes");
+const unloading = { tallow: 55, "palm-oil": 50, "fatty-acids": 40, glycerol: 40, diethanolamine: 40, "propylene-glycol": 35, creosote: 35, molasses: 40, "sodium-hydroxide": 25, "crude-oil": 55, hfo: 60 };
+comparison.rows.forEach(function (row) {
+  assert(row.tCargo === unloading[row.cargoId] && row.custom === false, row.cargoId + " must use its HeatlossTNO unloading temperature");
+  if (!row.totalAvailable) {
+    assert(row.totalKw == null, row.cargoId + " must not turn a stopped calculation into a zero total");
+  }
+});
+const molassesRow = comparison.rows.find(function (row) { return row.cargoId === "molasses"; });
+assert(molassesRow && !molassesRow.totalAvailable && molassesRow.reasons.join(" ").indexOf("type and Brix") >= 0, "molasses without type and Brix must be unavailable and must say type and Brix are required");
+const tallowRow = comparison.rows.find(function (row) { return row.cargoId === "tallow"; });
+assert(tallowRow && !tallowRow.totalAvailable && tallowRow.totalKw == null, "a stopped cargo must not be given a zero total");
+assert(comparison.rows.some(function (row) { return row.surfaces.some(function (surface) { return !surface.available; }); }), "a stopped surface must stay unavailable");
 
 console.log("heat-loss-check ok");
 console.log("draft 2.0 wet/dry m", areasLow.liquidSplit.wet, areasLow.liquidSplit.dry);
