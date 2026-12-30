@@ -119,18 +119,7 @@
           range: "10^7 ≤ Ra ≤ 10^11"
         };
       }
-      if (ra > 1e11) {
-        return {
-          ok: true,
-          provisional: true,
-          nu: 0.15 * Math.pow(ra, 1 / 3),
-          formula: "Nu = 0.15 Ra^1/3",
-          source: "Provisional example assumption. The nearest stated turbulent horizontal-plate formula is Cengel, Heat and Mass Transfer, Table 9-1, Eq. 9-23, Nu = 0.15 Ra^1/3, upper surface of a hot plate or lower surface of a cold plate, stated only for 10^7 ≤ Ra ≤ 10^11, L = A/p. The same form is Incropera 7th ed. Eq. 9.31, stated for 10^7 < Ra_L < 10^11. No opened source stated a range covering Rayleigh number " + ra.toExponential(3) + ", so that formula was extended for this example. " + HORIZONTAL_RANGES_CHECKED,
-          page: "Cengel Table 9-1, Eq. 9-23; Incropera 7th ed. Eq. 9.31",
-          range: "Stated source range 10^7 ≤ Ra ≤ 10^11. Provisional extension used above 10^11."
-        };
-      }
-      return { ok: false, reason: "Horizontal-plate Rayleigh number " + ra.toExponential(3) + " is outside the sourced hot-up / cold-down ranges. " + HORIZONTAL_RANGES_CHECKED };
+      return { ok: false, reason: "Horizontal-plate Rayleigh number " + ra.toExponential(3) + " is outside the sourced hot-up / cold-down ranges. Cengel Eq. 9-23 was not extended past 10^11. " + HORIZONTAL_RANGES_CHECKED };
     }
     if (ra >= 1e5 && ra <= 1e11) {
       return {
@@ -142,18 +131,7 @@
         range: "10^5 ≤ Ra ≤ 10^11"
       };
     }
-    if (ra > 1e11) {
-      return {
-        ok: true,
-        provisional: true,
-        nu: 0.27 * Math.pow(ra, 0.25),
-        formula: "Nu = 0.27 Ra^1/4",
-        source: "Provisional example assumption. No opened source stated a turbulent formula for a hot surface facing down or a cold surface facing up. The nearest stated high-Rayleigh formula for that orientation is Cengel, Heat and Mass Transfer, Table 9-1, Eq. 9-24, Nu = 0.27 Ra^1/4, stated only for 10^5 ≤ Ra ≤ 10^11, L = A/p. No opened source stated a range covering Rayleigh number " + ra.toExponential(3) + ", so that formula was extended for this example. " + HORIZONTAL_RANGES_CHECKED,
-        page: "Cengel Table 9-1, Eq. 9-24",
-        range: "Stated source range 10^5 ≤ Ra ≤ 10^11. Provisional extension used above 10^11."
-      };
-    }
-    return { ok: false, reason: "Horizontal-plate Rayleigh number " + ra.toExponential(3) + " is outside the sourced hot-down / cold-up ranges. " + HORIZONTAL_RANGES_CHECKED };
+    return { ok: false, reason: "Horizontal-plate Rayleigh number " + ra.toExponential(3) + " is outside the sourced hot-down / cold-up ranges. Cengel Eq. 9-24 was not extended past 10^11. " + HORIZONTAL_RANGES_CHECKED };
   }
 
   function cavityVertical(ra, pr, aspectHB) {
@@ -182,10 +160,69 @@
   }
 
   function radiationH(t1C, t2C, eps) {
+    return radiationTwo(t1C, t2C, eps, eps);
+  }
+
+  function radiationTwo(t1C, t2C, eps1, eps2) {
     const t1 = kelvin(t1C);
     const t2 = kelvin(t2C);
-    const denom = 1 / eps + 1 / eps - 1;
+    const denom = 1 / eps1 + 1 / eps2 - 1;
     return SIGMA * (t1 + t2) * (t1 * t1 + t2 * t2) / denom;
+  }
+
+  // Hölling and Herwig, dissertation, Hamburg 2006, Eq. 5.28–5.30.
+  // Table 5.2 compares this explicit form for 10^5 ≤ Ra ≤ 10^15.
+  // The temperature-profile data cover 0.71 ≤ Pr ≤ 5.4, with no Prandtl effect seen.
+  function hollingHerwig(ra, pr) {
+    if (!(ra >= 1e5 && ra <= 1e15)) {
+      return { ok: false, reason: "Hölling–Herwig Eq. 5.28 is compared only for 10^5 ≤ Ra ≤ 10^15." };
+    }
+    if (!(pr >= 0.71 && pr <= 5.4)) {
+      return { ok: false, reason: "Hölling–Herwig Eq. 5.28 was not applied because the film Prandtl number " + pr.toPrecision(4) + " is outside the opened data range 0.71 ≤ Pr ≤ 5.4." };
+    }
+    const hCoef = 3.43 - 14.94 / Math.pow(ra, 0.25);
+    const denom = (0.1 / 2) * Math.log((0.078 / 16) * Math.pow(ra, 1.323)) + 2 * hCoef;
+    if (!(denom > 0)) return { ok: false, reason: "Hölling–Herwig Eq. 5.28 denominator could not be formed." };
+    return {
+      ok: true,
+      nu: Math.pow(ra, 1 / 3) / Math.pow(denom, 4 / 3),
+      formula: "Nu = Ra^(1/3) / [(G/2) ln((0.078/16) Ra^1.323) + 2 H]^(4/3), G = 0.1, H = 3.43 − 14.94/Ra^(1/4)",
+      source: "Hölling and Herwig, Rayleigh-Bénard convection, dissertation, University of Hamburg, 2006, printed pp. 78–79, Eqs. 5.28–5.30. Table 5.2 compares the explicit form with the implicit form for 10^5 ≤ Ra ≤ 10^15. Characteristic length is the plate spacing. The opened temperature-profile data cover 0.71 ≤ Pr ≤ 5.4.",
+      page: "Hölling 2006, printed pp. 78–79, Eqs. 5.28–5.30",
+      range: "10^5 ≤ Ra ≤ 10^15 and 0.71 ≤ Pr ≤ 5.4"
+    };
+  }
+
+  function ullageCavityNu(ra, pr, aspectBH) {
+    // Characteristic length is ullage height. Madanan 2019 Eq. 5.1 is not used:
+    // the opened fit is for 1.85e6 ≤ Ra ≤ 1.04e11, Pr ≈ 0.74, and aspect ratios 1, 3, 6 and 10.
+    if (ra < 1e8) {
+      const holl = hollands(ra);
+      if (!holl.ok) return holl;
+      holl.formula = "Nu = 1 + 1.44 [1 − 1708/Ra] + [(Ra^(1/3)/18) − 1], brackets floored at 0";
+      holl.page = "Pachis 2018, Eq. A.23, Hollands";
+      holl.range = "Ra < 10^8";
+      holl.source = "Pachis 2018 §A.1.5 Eq. A.23, Hollands et al., horizontal enclosure, Ra < 10^8. Properties at the average of the free-surface and deck-underside temperatures. Characteristic length is the ullage height.";
+      return holl;
+    }
+    if (ra >= 3e5 && ra <= 7e9) {
+      const gd = cavityHorizontalHeatedBelow(ra, pr);
+      if (!gd.ok) return gd;
+      gd.formula = "Nu = 0.069 Ra^(1/3) Pr^0.074";
+      gd.page = "Pachis 2018, Eq. A.22, Globe–Dropkin";
+      gd.range = "3×10^5 ≤ Ra ≤ 7×10^9";
+      gd.source = "Pachis 2018 §A.1.5 Eq. A.22, Globe and Dropkin, horizontal cavity heated from below, 3×10^5 ≤ Ra ≤ 7×10^9. Properties at the average of the top and bottom wall. Characteristic length is the ullage height. Hollands Eq. A.23 was not used because Ra is not below 10^8.";
+      return gd;
+    }
+    const hh = hollingHerwig(ra, pr);
+    if (hh.ok) {
+      hh.source += " Hollands Eq. A.23 and Globe–Dropkin Eq. A.22 were not used because the calculated Rayleigh number is outside their stated ranges. Madanan and Goldstein 2019, Nu = 0.067 Ra^0.330, was opened and not used: the stated fit is 1.85×10^6 ≤ Ra ≤ 1.04×10^11, Pr ≈ 0.74, and the experiments used aspect ratios 1, 3, 6 and 10. This ullage aspect ratio breadth/height is " + aspectBH.toFixed(1) + ".";
+      return hh;
+    }
+    return {
+      ok: false,
+      reason: "Ullage Rayleigh number " + ra.toExponential(3) + " is outside every opened ullage range: Hollands Pachis Eq. A.23 for Ra < 10^8; Globe–Dropkin Pachis Eq. A.22 for 3×10^5 ≤ Ra ≤ 7×10^9; Hölling–Herwig 2006 Eq. 5.28 for 10^5 ≤ Ra ≤ 10^15 and 0.71 ≤ Pr ≤ 5.4. Madanan and Goldstein 2019 Nu = 0.067 Ra^0.330 was opened for 1.85×10^6 ≤ Ra ≤ 1.04×10^11 and aspect ratios 1, 3, 6 and 10, and was not used because the ullage aspect ratio breadth/height is " + aspectBH.toFixed(1) + ". " + hh.reason
+    };
   }
 
   function propLine(props, tEval, label) {
@@ -379,7 +416,7 @@
       source: (corr.source || "") + still + (kind === "sea" ? " " + SHARQAWY_RANGE : " Air properties from the Engineering ToolBox dry-air table."),
       page: corr.page || corr.source,
       range: corr.range || "",
-      provisional: !!corr.provisional,
+      provisional: false,
       evalT: tf,
       propsText: propsText
     };
@@ -413,6 +450,7 @@
     const sideLiquidTop = Math.min(dbH + cargoH, liquidTop);
     const sideLiquid = splitVertical(dbH, sideLiquidTop, draft);
     const sideUllageH = Math.max(0, dbH + cargoH - sideLiquidTop);
+    const ullageSplit = splitVertical(sideLiquidTop, dbH + cargoH, draft);
     const endOuter = splitVertical(0, env.D, draft);
     const deckArea = L * cargoB;
     const bottomArea = L * cargoB;
@@ -423,6 +461,12 @@
       starboardLiquidDry: { area: L * sideLiquid.dry, length: Math.max(sideLiquid.dry, 1e-6), orientation: "vertical" },
       portUllage: { area: L * sideUllageH, length: Math.max(sideUllageH, 1e-6), orientation: "vertical" },
       starboardUllage: { area: L * sideUllageH, length: Math.max(sideUllageH, 1e-6), orientation: "vertical" },
+      portUllageWet: { area: L * ullageSplit.wet, length: Math.max(ullageSplit.wet, 1e-6), orientation: "vertical" },
+      portUllageDry: { area: L * ullageSplit.dry, length: Math.max(ullageSplit.dry, 1e-6), orientation: "vertical" },
+      starboardUllageWet: { area: L * ullageSplit.wet, length: Math.max(ullageSplit.wet, 1e-6), orientation: "vertical" },
+      starboardUllageDry: { area: L * ullageSplit.dry, length: Math.max(ullageSplit.dry, 1e-6), orientation: "vertical" },
+      ullageH: sideUllageH,
+      ullageSplit: ullageSplit,
       bottom: { area: bottomArea, length: Math.max(plateLength(bottomArea, L, cargoB), 1e-6), orientation: "hot-down", wet: draft > 0 },
       deck: { area: deckArea, length: Math.max(plateLength(deckArea, L, cargoB), 1e-6), orientation: "hot-up" },
       forward: { area: cargoB * cargoH, length: cargoH, orientation: "vertical" },
@@ -432,6 +476,7 @@
       sideSplit: side,
       liquidSplit: sideLiquid,
       fillH: fillH,
+      ullageHeight: Math.max(0, cargoH - fillH),
       liquidTop: liquidTop,
       endOuter: endOuter
     };
@@ -547,7 +592,7 @@
     const cargoId = input.cargoId;
     const cargo = Cargoes.cargoById(cargoId);
     const tCargo = num(input.tCargo, cargo ? cargo.voyage : NaN);
-    const fill = num(input.fill, 1);
+    const fill = input.fill === "" || input.fill == null ? NaN : num(input.fill, NaN);
     const salinity = num(input.salinity, 35);
     const lambdaSteel = num(input.lambdaSteel, 52);
     const emissivity = num(input.emissivity, NaN);
@@ -556,6 +601,7 @@
     const tFwd = num(input.tFwd, NaN);
     const tAft = num(input.tAft, NaN);
     const windSpeed = input.windSpeed === "" || input.windSpeed == null ? NaN : num(input.windSpeed, NaN);
+    const shipSpeed = input.shipSpeed === "" || input.shipSpeed == null ? NaN : num(input.shipSpeed, NaN);
     const warnings = [];
     const missing = [];
     const phase = Cargoes.phaseOf(cargoId, overrides);
@@ -565,17 +611,37 @@
     if (!Number.isFinite(tSea)) missing.push("sea temperature");
     if (!cargo) missing.push("cargo");
     if (!Number.isFinite(tCargo)) missing.push("cargo temperature");
+    if (!Number.isFinite(fill)) missing.push("fill");
+    else if (!(fill > 0 && fill <= 0.98)) missing.push("fill above 98%");
 
     const tempsEqual = Number.isFinite(tCargo) && Number.isFinite(tAir) && Number.isFinite(tSea)
       && Number.isFinite(tFwd) && Number.isFinite(tAft)
       && Math.abs(tCargo - tAir) < 1e-9 && Math.abs(tCargo - tSea) < 1e-9
       && Math.abs(tCargo - tFwd) < 1e-9 && Math.abs(tCargo - tAft) < 1e-9;
 
-    const areas = model ? areasFromModel(model, Number.isFinite(draft) ? draft : 0, fill) : null;
+    const fillForAreas = Number.isFinite(fill) && fill > 0 && fill <= 0.98 ? fill : 0.98;
+    const areas = model ? areasFromModel(model, Number.isFinite(draft) ? draft : 0, fillForAreas) : null;
     const env = model ? model.envelope : null;
     const members = model ? model.members : [];
 
-    if (tempsEqual && areas) {
+    if (Number.isFinite(fill) && fill > 0.98) {
+      return {
+        ok: false,
+        complete: false,
+        reason: "Fill is above 98%. A typed or calculated fill above 98% was rejected and was not used.",
+        missing: ["fill at or below 98%"],
+        cargoId: cargoId,
+        cargoLabel: cargo ? cargo.label : "",
+        surfaces: [],
+        totalKw: null,
+        partialKw: null,
+        areas: null,
+        warnings: warnings.concat(phase ? [phase.finding] : []),
+        phaseFinding: phase ? phase.finding : ""
+      };
+    }
+
+    if (tempsEqual && areas && Number.isFinite(fill) && fill > 0 && fill <= 0.98) {
       const zeroSurfaces = [
         { id: "port-wet", label: "Port side, seawater", area: areas.portLiquidWet.area, qKw: 0, status: "equal temperature", wet: true },
         { id: "port-dry", label: "Port side, air", area: areas.portLiquidDry.area, qKw: 0, status: "equal temperature", wet: false },
@@ -586,6 +652,14 @@
         { id: "forward", label: "Forward bulkhead / forward compartment", area: areas.forward.area, qKw: 0, status: "equal temperature" },
         { id: "aft", label: "Aft bulkhead / aft compartment", area: areas.aft.area, qKw: 0, status: "equal temperature" }
       ];
+      if (areas.portUllage.area > 1e-6) {
+        zeroSurfaces.push(
+          { id: "port-ullage-wet", label: "Port ullage, seawater", area: areas.portUllageWet.area, qKw: 0, status: "equal temperature", wet: true },
+          { id: "port-ullage-dry", label: "Port ullage, air", area: areas.portUllageDry.area, qKw: 0, status: "equal temperature", wet: false },
+          { id: "starboard-ullage-wet", label: "Starboard ullage, seawater", area: areas.starboardUllageWet.area, qKw: 0, status: "equal temperature", wet: true },
+          { id: "starboard-ullage-dry", label: "Starboard ullage, air", area: areas.starboardUllageDry.area, qKw: 0, status: "equal temperature", wet: false }
+        );
+      }
       return {
         ok: true,
         complete: true,
@@ -622,6 +696,9 @@
       };
     }
 
+    if (Number.isFinite(fill) && fill > 0.98) {
+      return blockedResult("Fill is above 98%. A typed or calculated fill above 98% was rejected and was not used.");
+    }
     if (blocked.length) {
       return blockedResult("Missing input or property: " + blocked.join(", ") + ".");
     }
@@ -682,9 +759,112 @@
         source: corr.source + ". TNO 86 M notes that tank horizontal walls impede free end flow, so this external-plate correlation is an approximation.",
         page: corr.page,
         range: corr.range,
-        provisional: !!corr.provisional,
+        provisional: false,
         evalT: tFilm,
         propsText: propLine(packed.film, tFilm, "Cargo film properties") + ". " + (packed.film.source || "")
+      };
+    }
+
+    function shipBottomOuter(tWall) {
+      if (!areas.bottom.wet) {
+        return { ok: false, reason: "The bottom is not in seawater. The bottom outer surface uses ship speed through water. A dry-bottom outer method was not substituted." };
+      }
+      if (!Number.isFinite(shipSpeed)) {
+        return { ok: false, reason: "Ship speed is missing. The bottom outer surface was not calculated. Enter ship speed through water. Wind speed is a separate input and was not used as ship speed." };
+      }
+      if (shipSpeed < 0) return { ok: false, reason: "Ship speed through water cannot be negative." };
+      if (shipSpeed === 0) {
+        return { ok: false, reason: "Ship speed through water is 0. A still-water coefficient was not invented, and no sourced still-water method was opened for the bottom outer surface." };
+      }
+      if (Math.abs(tWall - tSea) < 1e-9) return { ok: true, h: 0, source: "equal temperature", formula: "equal temperature", evalT: tSea, propsText: "" };
+      const tf = 0.5 * (tWall + tSea);
+      const frozen = freezingStop(tSea, salinity);
+      if (frozen) return { ok: false, reason: frozen };
+      const stop = sharqawyStop(tSea, salinity, tf);
+      if (stop) return { ok: false, reason: stop };
+      const props = seawaterProps(tf, salinity);
+      const length = env.L;
+      const re = shipSpeed * length / props.nu;
+      const forced = flatPlateWind(re, props.pr);
+      if (!forced.ok) {
+        return { ok: false, reason: forced.reason + " Calculated Reynolds number " + re.toExponential(3) + " at ship speed " + shipSpeed + " m/s and cargo-region length " + length.toFixed(2) + " m. " + SHARQAWY_RANGE };
+      }
+      return {
+        ok: true,
+        h: forced.nu * props.lambda / length,
+        re: re,
+        formula: forced.formula,
+        source: "Bottom outer surface, forced convection from ship speed through water. Pachis 2018 §3.3.3: the outer bottom is forced convection, and the relative speed is the ship speed with respect to the water. " + forced.source + " The entered value is ship speed through water, not wind speed. Flow length is the cargo-region length " + length.toFixed(2) + " m, because a distance from the bulb was not entered. " + SHARQAWY_RANGE,
+        page: forced.page,
+        range: forced.range,
+        evalT: tf,
+        propsText: propLine(props, tf, "Seawater properties, Sharqawy Eqs. 8, 9, 13 and 22"),
+        length: length
+      };
+    }
+
+    function ullageDeckFilm(tWall) {
+      const ullageH = areas.ullageHeight;
+      if (!(ullageH > 0)) {
+        return { ok: false, reason: "Ullage height is missing. Fill is at most 98%, so an ullage space is required." };
+      }
+      if (!(Math.abs(tCargo - tWall) > 1e-9)) {
+        return { ok: true, h: 0, source: "equal temperature", formula: "equal temperature", ra: 0 };
+      }
+      const tFilm = 0.5 * (tCargo + tWall);
+      if (tFilm < AIR_TABLE[0].t || tFilm > AIR_TABLE[AIR_TABLE.length - 1].t) {
+        return { ok: false, reason: "Ullage film temperature " + tFilm.toFixed(2) + " °C is outside the dry-air table." };
+      }
+      const air = airProps(tFilm);
+      const aspect = env.cargoBreadth / ullageH;
+      const ra = rayleigh(air, tCargo - tWall, ullageH);
+      const corr = ullageCavityNu(ra, air.pr, aspect);
+      if (!corr.ok) {
+        return { ok: false, reason: "Deck ullage convection stopped. " + corr.reason + " Characteristic length is ullage height " + ullageH.toFixed(3) + " m, not tank width and not L = A/P." };
+      }
+      const hConv = corr.nu * air.lambda / ullageH;
+      const crude = cargoId === "crude-oil";
+      if (!crude) {
+        return { ok: false, reason: "Deck ullage radiation stopped. Crude-oil emissivity 0.95 from Robinson and Davis, as cited by Pachis 2018 §3.3.2, was not copied onto " + cargo.label + ". A free-surface emissivity for this cargo was not entered." };
+      }
+      const epsOil = 0.95;
+      const hRad = radiationTwo(tCargo, tWall, epsOil, emissivity);
+      return {
+        ok: true,
+        h: hConv + hRad,
+        ra: ra,
+        formula: corr.formula + "; h_conv = Nu lambda / H_ullage; h_rad = sigma (T1^4 − T2^4) / ((1/eps1 + 1/eps2 − 1)(T1 − T2)); h = h_conv + h_rad",
+        source: "Deck underside faces the ullage gas. The full-tank liquid horizontal film was not used. Characteristic length is ullage height " + ullageH.toFixed(3) + " m. " + corr.source + " Gas convection and radiation are separate and then added. Radiation uses Pachis Eq. 3.3 with temperatures in kelvin. Ullage gas properties follow ambient air because the mixture is unknown, Pachis 2018 §3.3.2. Crude-oil free-surface emissivity 0.95 is from Robinson and Davis, as cited by Pachis 2018 §3.3.2. Deck underside emissivity is the painted value " + emissivity + ", not the Pachis unpainted value 0.2. The entered cargo temperature is used as the free-surface temperature because a separate free-surface measurement was not entered. Air properties from the Engineering ToolBox dry-air table.",
+        page: corr.page + "; Pachis Eq. 3.3",
+        range: corr.range,
+        evalT: tFilm,
+        propsText: propLine(air, tFilm, "Ullage-gas properties taken as dry air") + ". h_conv " + hConv.toPrecision(4) + " W/m2K, h_rad " + hRad.toPrecision(4) + " W/m2K. Aspect ratio breadth/height " + aspect.toFixed(1) + "."
+      };
+    }
+
+    function ullageVerticalGas(tWall, length) {
+      if (!(Math.abs(tCargo - tWall) > 1e-9)) return { ok: true, h: 0, source: "equal temperature", formula: "equal temperature", ra: 0 };
+      const tFilm = 0.5 * (tCargo + tWall);
+      if (tFilm < AIR_TABLE[0].t || tFilm > AIR_TABLE[AIR_TABLE.length - 1].t) {
+        return { ok: false, reason: "Ullage side film temperature " + tFilm.toFixed(2) + " °C is outside the dry-air table." };
+      }
+      const air = airProps(tFilm);
+      const ra = rayleigh(air, tCargo - tWall, length);
+      const corr = churchillChu(ra, air.pr);
+      if (!corr.ok) {
+        return { ok: false, reason: "Side ullage stopped. " + corr.reason + " Calculated Rayleigh number " + ra.toExponential(3) + "." };
+      }
+      return {
+        ok: true,
+        h: corr.nu * air.lambda / length,
+        nu: corr.nu,
+        ra: ra,
+        formula: "Nu = [0.825 + 0.387 Ra^(1/6) / (1 + (0.492/Pr)^(9/16))^(8/27)]^2",
+        source: "Side ullage gas film, vertical plate. Churchill and Chu 1975; Incropera 7th ed., printed p. 605, Eq. 9.26, recommended over the entire range of Ra_L. Characteristic length is the ullage height " + length.toFixed(3) + " m. Ullage gas properties follow ambient air, Pachis 2018 §3.3.2. A liquid-cargo vertical correlation was not copied onto the ullage gas. Pachis neglected vertical ullage walls; that neglect was not used.",
+        page: "Incropera 7th edition, printed p. 605, Eq. 9.26",
+        range: "entire range of Ra_L",
+        evalT: tFilm,
+        propsText: propLine(air, tFilm, "Ullage-gas properties taken as dry air")
       };
     }
 
@@ -806,11 +986,40 @@
     allOk = sidePatch("starboard-wet", "Starboard side, seawater", areas.starboardLiquidWet, true) && allOk;
     allOk = sidePatch("starboard-dry", "Starboard side, air", areas.starboardLiquidDry, false) && allOk;
 
+    function ullagePatch(id, label, patch, wet) {
+      if (!(patch.area > 1e-9)) return true;
+      const solved = solveSeries({
+        tHot: tCargo,
+        tCold: wet ? tSea : tAir,
+        tIn: tInSide,
+        tOut: tOutSide,
+        lambdaSteel: lambdaSteel,
+        cargoH: function (tWall) { return ullageVerticalGas(tWall, patch.length); },
+        gap: function (a, b) { return wingGap(a, b, patch.area); },
+        outerH: function (tWall) {
+          return outerH(wet ? "sea" : "air", "vertical", tWall, wet ? tSea : tAir, patch.length, salinity, { speed: windSpeed, flowLength: env.L });
+        }
+      });
+      if (!solved || !solved.ok) {
+        addSurface({ id: id, label: label, area: patch.area, qKw: null, status: "stopped", reason: (solved && solved.reason ? solved.reason : "side ullage could not be solved") + (phase && phase.sfcUntabulated ? " " + phase.finding : ""), wet: wet });
+        return false;
+      }
+      const row = {
+        id: id, label: label, area: patch.area, qKw: solved.qFlux * patch.area / 1000, U: solved.U,
+        tInner: solved.tInner, tOuter: solved.tOuter, status: "calculated", wet: wet,
+        sources: [solved.cargoSource, solved.outerSource, solved.gapNote],
+        trace: solved.trace
+      };
+      const ok = finishSurface(row, solidLayerStop(phase, solved.tInner, tCargo));
+      addSurface(row);
+      return ok;
+    }
+
     if (areas.portUllage.area > 1e-6) {
-      warnings.push("Fill is below 100%. The ullage vertical area was stopped because ullage-gas properties are not in HeatlossTNO.");
-      addSurface({ id: "port-ullage", label: "Port ullage", area: areas.portUllage.area, qKw: null, status: "stopped", reason: "Ullage-gas properties are missing." });
-      addSurface({ id: "starboard-ullage", label: "Starboard ullage", area: areas.starboardUllage.area, qKw: null, status: "stopped", reason: "Ullage-gas properties are missing." });
-      allOk = false;
+      allOk = ullagePatch("port-ullage-wet", "Port ullage, seawater", areas.portUllageWet, true) && allOk;
+      allOk = ullagePatch("port-ullage-dry", "Port ullage, air", areas.portUllageDry, false) && allOk;
+      allOk = ullagePatch("starboard-ullage-wet", "Starboard ullage, seawater", areas.starboardUllageWet, true) && allOk;
+      allOk = ullagePatch("starboard-ullage-dry", "Starboard ullage, air", areas.starboardUllageDry, false) && allOk;
     }
 
     if (!(stagnantM > 0)) {
@@ -829,7 +1038,7 @@
         },
         gap: function (a, b) { return dbGap(a, b, areas.bottom.area); },
         outerH: function (tWall) {
-          return outerH(areas.bottom.wet ? "sea" : "air", "hot-down", tWall, areas.bottom.wet ? tSea : tAir, areas.bottom.length, salinity, { speed: windSpeed, flowLength: env.L });
+          return shipBottomOuter(tWall);
         }
       });
       if (!solved || !solved.ok) {
@@ -842,14 +1051,14 @@
       }
     }
 
-    if (fill >= 0.999) {
+    {
       const solved = solveSeries({
         tHot: tCargo,
         tCold: tAir,
         tIn: tDeck,
         tOut: 0,
         lambdaSteel: lambdaSteel,
-        cargoH: function (tWall) { return cargoHorizontal(tWall, areas.deck.length); },
+        cargoH: function (tWall) { return ullageDeckFilm(tWall); },
         outerH: function (tWall) { return outerH("air", "hot-up", tWall, tAir, areas.deck.length, salinity, { speed: windSpeed, flowLength: env.L }); }
       });
       if (!solved || !solved.ok) {
@@ -860,9 +1069,6 @@
         allOk = finishSurface(row, solidLayerStop(phase, solved.tInner, tCargo)) && allOk;
         addSurface(row);
       }
-    } else {
-      addSurface({ id: "deck", label: "Deck", area: areas.deck.area, qKw: null, status: "stopped", reason: "Ullage-gas properties are not in HeatlossTNO. The Pachis assumption that ullage behaves as air was not used in place of cargo gas." });
-      allOk = false;
     }
 
     function endSurface(id, label, tComp) {
@@ -942,8 +1148,12 @@
     if (phase) warnings.push(phase.finding);
     if (!Number.isFinite(windSpeed)) warnings.push("Wind speed is missing. Air-side outer films were not calculated as still air.");
     else if (windSpeed === 0) warnings.push("Wind speed was entered as 0 m/s. Air-side outer films use still-air natural convection. The entered value is wind speed, not ship-plus-wind relative speed.");
-    else warnings.push("Entered wind speed " + windSpeed + " m/s is wind speed, not ship-plus-wind relative speed. Ship speed was not entered. Wind direction was not entered; the flow length is the cargo-region length. Air-side outer films use Cengel Eq. 7-21 below Re 5×10^5, and Incropera 7th ed. Eq. 7.38 from Re 5×10^5 through 10^8.");
-    warnings.push("Seawater-side outer films remain natural convection. Ship speed was not entered, so a seawater forced-convection speed was not invented. If the entered seawater temperature is below the UNESCO/Millero freezing point for the entered salinity, seawater-contact surfaces stop.");
+    else warnings.push("Entered wind speed " + windSpeed + " m/s is wind speed, not ship-plus-wind relative speed. Wind direction was not entered; the flow length is the cargo-region length. Air-side outer films use Cengel Eq. 7-21 below Re 5×10^5, and Incropera 7th ed. Eq. 7.38 from Re 5×10^5 through 10^8.");
+    if (!Number.isFinite(shipSpeed)) warnings.push("Ship speed through water is missing. The bottom outer surface stopped. Wind speed was not used as ship speed.");
+    else if (shipSpeed === 0) warnings.push("Ship speed through water was entered as 0. The bottom outer surface stopped because a still-water coefficient was not invented and no sourced still-water method was opened.");
+    else warnings.push("Entered ship speed through water " + shipSpeed + " m/s is separate from wind speed. The bottom outer surface uses forced convection from that ship speed. Flow length is the cargo-region length, because a distance from the bulb was not entered. Side seawater films remain natural convection.");
+    warnings.push("If the entered seawater temperature is below the UNESCO/Millero freezing point for the entered salinity, seawater-contact surfaces stop.");
+    warnings.push("Fill is limited to 98%. Ullage height is cargo height times (1 − fill). On the default cargo height 6.70 m, 98% fill gives ullage height 0.134 m.");
     warnings.push("Cargo, air, and seawater properties used in a film are evaluated at the film temperature. Garcia Rojas, Coimbra and Telis-Romero, International Journal of Food Properties 16 (2013) 1620–1629, Tables 2–5, soybean oil: dynamic viscosity 28.001 and 14.997 mPa·s and conductivity 0.154 and 0.155 W/mK at 40 and 60 °C. The user calculated Prandtl numbers 356 and 197. Soybean oil was not added to the cargo list. The finding is recorded only as a reason to keep film-temperature properties.");
     warnings.push("Wing tanks and the double bottom are empty.");
     warnings.push("Coil-to-bottom distance " + coilDistanceMm + " mm. Stagnant layer " + (stagnantM * 1000).toFixed(1) + " mm, taken as 3/4 of that distance (TNO 86 M printed p. 9).");
@@ -951,10 +1161,7 @@
     warnings.push("The cargo tank interior has no members, so no cargo-side fin effect was applied. Ordinary members in the wing tanks and double bottom were not given a separate fin multiplier. A shape factor and a fin model were not both added for the same contribution.");
     warnings.push("Painted-steel emissivity default 0.90 is from the BS 5422:2009 table reproduced by Rockwool: steel, black painted, 0.90. The same table gives paint, other colours 0.90, paint white 0.85, and paint black 0.95.");
     const stopped = surfaces.filter(function (row) { return row.status === "stopped"; });
-    const provisional = surfaces.some(function (row) {
-      return row.trace && row.trace.some(function (step) { return step.provisional; });
-    });
-    if (provisional) warnings.push("Bottom or deck used a provisional extension of the nearest stated horizontal-plate formula, because the calculated Rayleigh number is above the stated source range. The calculated Rayleigh number and the source range are shown on that surface.");
+    const provisional = false;
     if (!allOk) warnings.push("Some surfaces stopped, so a verified tank total is not given.");
 
     return {

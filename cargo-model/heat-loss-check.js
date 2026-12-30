@@ -13,8 +13,8 @@ vm.createContext(context);
 });
 
 const model = context.CargoModel.build(context.CargoModel.DEFAULTS);
-const areasLow = context.HeatLossEngine.areasFromModel(model, 2.0, 1);
-const areasHigh = context.HeatLossEngine.areasFromModel(model, 6.5, 1);
+const areasLow = context.HeatLossEngine.areasFromModel(model, 2.0, 0.98);
+const areasHigh = context.HeatLossEngine.areasFromModel(model, 6.5, 0.98);
 
 function assert(cond, message) {
   if (!cond) throw new Error(message);
@@ -24,7 +24,9 @@ assert(areasLow.portLiquidWet.area > 0, "low draft must produce a wet area");
 assert(areasLow.portLiquidDry.area > 0, "low draft must produce a dry area");
 assert(areasHigh.portLiquidWet.area > areasLow.portLiquidWet.area, "wet area must increase when draft increases");
 assert(areasHigh.portLiquidDry.area < areasLow.portLiquidDry.area, "dry area must decrease when draft increases");
-assert(Math.abs((areasLow.portLiquidWet.area + areasLow.portLiquidDry.area) - model.envelope.L * model.envelope.cargoHeight) < 1e-6, "wet plus dry side area must equal the cargo height");
+assert(Math.abs((areasLow.portLiquidWet.area + areasLow.portLiquidDry.area + areasLow.portUllage.area) - model.envelope.L * model.envelope.cargoHeight) < 1e-6, "liquid wet, liquid dry, and ullage side area must equal the cargo height");
+assert(Math.abs(areasLow.ullageHeight - 0.134) < 1e-9, "98% fill on the default cargo height must give ullage height 0.134 m");
+assert(Math.abs(model.envelope.cargoHeight - 6.7) < 1e-9, "default cargo height must be 6.70 m");
 
 const html = fs.readFileSync(path.join(dir, "isi-kaybi.html"), "utf8");
 assert(html.indexOf('value="0.90"') >= 0, "emissivity field must be prefilled");
@@ -43,7 +45,12 @@ assert(html.indexOf('id="tFwd"') >= 0 && html.indexOf('id="tAft"') >= 0, "compar
 assert(html.indexOf('id="tFwd" type="number" step="0.1" value="15"') >= 0, "forward compartment air must be prefilled with the provisional example value 15 °C");
 assert(html.indexOf('id="tAft" type="number" step="0.1" value="15"') >= 0, "aft compartment air must be prefilled with the provisional example value 15 °C");
 assert(html.indexOf('id="windSpeed" type="number" step="0.1" min="0" value="5"') >= 0, "wind speed must be prefilled with the provisional example value 5 m/s");
-assert(html.indexOf("Provisional example values") >= 0, "prefilled compartment and wind values must be labelled provisional");
+assert(html.indexOf('id="fill" type="number" step="1" min="1" max="98" value="98"') >= 0, "fill must default to 98% and must not allow a maximum above 98%");
+assert(html.indexOf('id="shipSpeed" type="number" step="0.1" min="0" value="1.5"') >= 0, "ship speed through water must be prefilled with the provisional example value 1.5 m/s");
+assert(html.indexOf("Ship speed through water") >= 0, "the ship-speed field must be labelled as ship speed through water");
+assert(html.indexOf("fill 98%") >= 0 && html.indexOf("ullage height 0.134 m") >= 0, "the provisional example text must state fill 98% and ullage height 0.134 m");
+assert(html.indexOf("Provisional example values") >= 0, "prefilled compartment, wind, and ship-speed values must be labelled provisional");
+assert(html.indexOf("fill 100%") < 0, "the provisional example text must not keep fill 100%");
 assert(html.indexOf('id="rho"') >= 0 && html.indexOf('placeholder="optional override"') >= 0, "optional cargo-property overrides must stay empty");
 assert(html.indexOf('id="windSpeed"') >= 0, "wind speed must be an input");
 assert(html.indexOf("not ship-plus-wind relative speed") >= 0, "wind speed must be labelled as wind speed");
@@ -59,7 +66,7 @@ const zero = context.HeatLossEngine.calculate({
   tAft: 20,
   cargoId: "crude-oil",
   tCargo: 20,
-  fill: 1,
+  fill: 0.98,
   emissivity: 0.9,
   salinity: 35,
   lambdaSteel: 52,
@@ -88,7 +95,7 @@ const tallow = context.HeatLossEngine.calculate({
   windSpeed: 1,
   cargoId: "tallow",
   tCargo: 45,
-  fill: 1,
+  fill: 0.98,
   emissivity: 0.9,
   salinity: 35,
   lambdaSteel: 52,
@@ -110,7 +117,7 @@ const glycerol = context.HeatLossEngine.calculate({
   windSpeed: 1,
   cargoId: "glycerol",
   tCargo: 25,
-  fill: 1,
+  fill: 0.98,
   emissivity: 0.9,
   salinity: 35,
   lambdaSteel: 52,
@@ -129,9 +136,10 @@ function crudeAt(extra) {
     tFwd: 15,
     tAft: 15,
     windSpeed: 1,
+    shipSpeed: 1.5,
     cargoId: "crude-oil",
     tCargo: 45,
-    fill: 1,
+    fill: 0.98,
     emissivity: 0.9,
     salinity: 35,
     lambdaSteel: 52,
@@ -154,9 +162,12 @@ const bottom = crude.surfaces.find(function (row) { return row.id === "bottom"; 
 const deck = crude.surfaces.find(function (row) { return row.id === "deck"; });
 assert(bottom && bottom.status === "calculated" && Number.isFinite(bottom.qKw), "bottom must calculate on the crude-oil example");
 assert(deck && deck.status === "calculated" && Number.isFinite(deck.qKw), "deck must calculate on the crude-oil example");
-assert(bottom.trace && bottom.trace.some(function (step) { return step.provisional && step.ra > 1e11 && String(step.source).indexOf("Eq. 9-24") >= 0; }), "bottom must show the provisional extension, the Rayleigh number, and Eq. 9-24");
-assert(deck.trace && deck.trace.some(function (step) { return step.provisional && step.ra > 1e11 && String(step.source).indexOf("Eq. 9-23") >= 0; }), "deck must show the provisional extension, the Rayleigh number, and Eq. 9-23");
+assert(bottom.trace && bottom.trace.some(function (step) { return !step.provisional && String(step.source).indexOf("ship speed through water") >= 0 && String(step.source).indexOf("Eq. 7.38") >= 0; }), "bottom outer film must use ship speed and Incropera Eq. 7.38 inside its stated range");
+assert(bottom.trace && bottom.trace.some(function (step) { return String(step.formula).indexOf("lambda / delta") >= 0; }), "bottom cargo side must stay conduction through the stagnant layer");
+assert(deck.trace && deck.trace.some(function (step) { return !step.provisional && String(step.source).indexOf("ullage height") >= 0 && String(step.source).indexOf("Robinson and Davis") >= 0 && String(step.source).indexOf("0.95") >= 0; }), "deck must use ullage height, the air assumption, and crude-oil emissivity 0.95");
+assert(deck.trace && !deck.trace.some(function (step) { return step.provisional || String(step.source).indexOf("Eq. 9-23") >= 0; }), "deck must not use the full-tank liquid film or a provisional Rayleigh extension");
 assert(crude.complete === true && Number.isFinite(crude.totalKw), "the crude-oil example must show a tank total");
+assert(crude.surfaces.every(function (row) { return !row.trace || row.trace.every(function (step) { return !step.provisional; }); }), "no surface may use a provisional Rayleigh extension");
 
 const crudeWind2 = crudeAt({ windSpeed: 2 });
 const side2 = crudeWind2.surfaces.find(function (row) { return row.id === "port-dry"; });
@@ -198,10 +209,26 @@ assert(Number.isFinite(exampleCrude.totalKw) && exampleCrude.totalKw > 0, "the d
 exampleCrude.surfaces.forEach(function (row) {
   assert(row.status === "calculated" && Number.isFinite(row.qKw), row.id + " must report a numeric kW on the example run");
 });
-assert(exampleCrude.provisional === true, "the example must mark the provisional horizontal-plate extension");
+assert(exampleCrude.provisional !== true, "the example must not mark a provisional horizontal-plate extension");
+assert(Math.abs(exampleCrude.areas.ullageHeight - 0.134) < 1e-9, "the example must report ullage height 0.134 m");
+const exampleDeck = exampleCrude.surfaces.find(function (row) { return row.id === "deck"; });
+assert(exampleDeck && exampleDeck.trace && exampleDeck.trace.some(function (step) { return step.ra > 0 && step.ra < 1e8; }), "the example ullage Rayleigh number must stay inside the Hollands range");
+
+const fillHigh = crudeAt({ fill: 0.99 });
+assert(fillHigh.complete === false && String(fillHigh.reason).indexOf("98%") >= 0, "fill above 98% must be rejected and must not be used");
+assert(!fillHigh.surfaces.length, "a rejected fill must not calculate surfaces");
+
+const noShip = crudeAt({ shipSpeed: undefined });
+const bottomNoShip = noShip.surfaces.find(function (row) { return row.id === "bottom"; });
+assert(bottomNoShip && bottomNoShip.status === "stopped" && String(bottomNoShip.reason).indexOf("Ship speed is missing") >= 0, "a cleared ship-speed field must stop the bottom outer surface");
+assert(noShip.complete === false && noShip.totalKw == null, "a missing ship speed must not produce a tank total");
+
+const shipZero = crudeAt({ shipSpeed: 0 });
+const bottomZero = shipZero.surfaces.find(function (row) { return row.id === "bottom"; });
+assert(bottomZero && bottomZero.status === "stopped" && String(bottomZero.reason).indexOf("still-water") >= 0, "ship speed 0 must stop the bottom and must not invent a still-water coefficient");
 
 const validCrude = crudeAt({ windSpeed: 6.5, tSea: 10, tAir: 15, tFwd: 15, tAft: 15 });
-["port-wet", "starboard-wet", "port-dry", "starboard-dry", "bottom", "deck", "forward", "aft"].forEach(function (id) {
+["port-wet", "starboard-wet", "port-dry", "starboard-dry", "port-ullage-dry", "starboard-ullage-dry", "bottom", "deck", "forward", "aft"].forEach(function (id) {
   const row = validCrude.surfaces.find(function (item) { return item.id === id; });
   assert(row && row.status === "calculated" && Number.isFinite(row.qKw), id + " must report kW on a valid crude-oil case");
 });
@@ -210,31 +237,31 @@ assert(String(validCrude.reason).indexOf("A method step is missing or a surface 
 
 const molassesBare = context.HeatLossEngine.calculate({
   model: model, draft: 4.5, tAir: 15, tSea: 10, tFwd: 15, tAft: 15, windSpeed: 1,
-  cargoId: "molasses", tCargo: 37, fill: 1, emissivity: 0.9, salinity: 35, lambdaSteel: 52, coilDistanceMm: 200
+  cargoId: "molasses", tCargo: 37, fill: 0.98, emissivity: 0.9, salinity: 35, lambdaSteel: 52, coilDistanceMm: 200
 });
 assert(molassesBare.complete === false, "molasses must stop without type and Brix");
 assert(molassesBare.missing.join(" ").indexOf("molasses type") >= 0 && molassesBare.missing.join(" ").indexOf("Brix") >= 0, "molasses must name missing type and Brix");
 
 const cane = context.HeatLossEngine.calculate({
   model: model, draft: 4.5, tAir: 15, tSea: 10, tFwd: 15, tAft: 15, windSpeed: 1,
-  cargoId: "molasses", tCargo: 37, fill: 1, emissivity: 0.9, salinity: 35, lambdaSteel: 52, coilDistanceMm: 200,
+  cargoId: "molasses", tCargo: 37, fill: 0.98, emissivity: 0.9, salinity: 35, lambdaSteel: 52, coilDistanceMm: 200,
   overrides: { molassesType: "cane", brix: 80 }
 });
 assert(cane.complete === false && cane.missing.join(" ").indexOf("non-Newtonian") >= 0, "cane molasses must not use a Newtonian formula");
 
 const palmOil = context.HeatLossEngine.calculate({
   model: model, draft: 4.5, tAir: 15, tSea: 10, tFwd: 15, tAft: 15, windSpeed: 1,
-  cargoId: "palm-oil", tCargo: 50, fill: 1, emissivity: 0.9, salinity: 35, lambdaSteel: 52, coilDistanceMm: 200,
+  cargoId: "palm-oil", tCargo: 50, fill: 0.98, emissivity: 0.9, salinity: 35, lambdaSteel: 52, coilDistanceMm: 200,
   overrides: { palmProduct: "palm-oil" }
 });
 const olein = context.HeatLossEngine.calculate({
   model: model, draft: 4.5, tAir: 15, tSea: 10, tFwd: 15, tAft: 15, windSpeed: 1,
-  cargoId: "palm-oil", tCargo: 50, fill: 1, emissivity: 0.9, salinity: 35, lambdaSteel: 52, coilDistanceMm: 200,
+  cargoId: "palm-oil", tCargo: 50, fill: 0.98, emissivity: 0.9, salinity: 35, lambdaSteel: 52, coilDistanceMm: 200,
   overrides: { palmProduct: "palm-olein" }
 });
 const stearin = context.HeatLossEngine.calculate({
   model: model, draft: 4.5, tAir: 15, tSea: 10, tFwd: 15, tAft: 15, windSpeed: 1,
-  cargoId: "palm-oil", tCargo: 50, fill: 1, emissivity: 0.9, salinity: 35, lambdaSteel: 52, coilDistanceMm: 200,
+  cargoId: "palm-oil", tCargo: 50, fill: 0.98, emissivity: 0.9, salinity: 35, lambdaSteel: 52, coilDistanceMm: 200,
   overrides: { palmProduct: "palm-stearin" }
 });
 assert(palmOil.phaseFinding.indexOf("35.9") >= 0, "palm oil finding must use the palm-oil slip point");

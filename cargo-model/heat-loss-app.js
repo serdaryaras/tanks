@@ -60,7 +60,6 @@
     return row.trace.map(function (step) {
       const bits = [];
       bits.push("<strong>" + step.role + "</strong>");
-      if (step.provisional) bits.push("Provisional example assumption: the stated source range does not cover the calculated Rayleigh number.");
       if (step.formula) bits.push("Formula: " + step.formula);
       if (step.source) bits.push("Source: " + step.source);
       if (step.page) bits.push("Page or equation: " + step.page);
@@ -74,7 +73,7 @@
     }).join("");
   }
 
-  function renderGeometry(model) {
+  function renderGeometry(model, ullageHeight) {
     const env = model.envelope;
     document.getElementById("geomSummary").innerHTML = [
       ["Length", fmt(env.L, 2) + " m"],
@@ -82,7 +81,8 @@
       ["Depth", fmt(env.D, 2) + " m"],
       ["Double bottom", fmt(env.dbHeight, 2) + " m"],
       ["Wing tank", fmt(env.wingWidth, 2) + " m"],
-      ["Cargo height", fmt(env.cargoHeight, 2) + " m"]
+      ["Cargo height", fmt(env.cargoHeight, 2) + " m"],
+      ["Ullage height", Number.isFinite(ullageHeight) ? fmt(ullageHeight, 3) + " m" : "rejected"]
     ].map(function (row) {
       return '<div class="stat"><span>' + row[0] + "</span><strong>" + row[1] + "</strong></div>";
     }).join("");
@@ -95,6 +95,9 @@
     }
     document.getElementById("splitSummary").innerHTML = [
       ["Draft", fmt(draft, 2) + " m"],
+      ["Fill", fmt((areas.fillH / Math.max(areas.fillH + areas.ullageHeight, 1e-9)) * 100, 1) + " %"],
+      ["Liquid height", fmt(areas.fillH, 3) + " m"],
+      ["Ullage height", fmt(areas.ullageHeight, 3) + " m"],
       ["Side wet height", fmt(areas.liquidSplit.wet, 2) + " m"],
       ["Side dry height", fmt(areas.liquidSplit.dry, 2) + " m"],
       ["Port seawater area", fmt(areas.portLiquidWet.area, 1) + " m²"],
@@ -107,12 +110,16 @@
 
   function calculate() {
     const model = CargoModel.build(geometryState());
-    renderGeometry(model);
     const draft = readNumber("draft");
     const fillPct = readNumber("fill");
-    const fill = Number.isFinite(fillPct) ? fillPct / 100 : 1;
-    const areas = HeatLossEngine.areasFromModel(model, Number.isFinite(draft) ? draft : 0, fill);
+    const fillRejected = Number.isFinite(fillPct) && fillPct > 98;
+    const fill = Number.isFinite(fillPct) ? fillPct / 100 : NaN;
+    const areas = Number.isFinite(fill) ? HeatLossEngine.areasFromModel(model, Number.isFinite(draft) ? draft : 0, fill) : null;
+    renderGeometry(model, areas ? areas.ullageHeight : NaN);
     renderSplit(areas, draft);
+    if (fillRejected) {
+      document.getElementById("splitSummary").innerHTML = '<div class="stat"><span>Fill</span><strong>rejected</strong></div>';
+    }
 
     const overrides = {};
     const rho = readNumber("rho");
@@ -136,6 +143,7 @@
       tFwd: readNumber("tFwd"),
       tAft: readNumber("tAft"),
       windSpeed: readNumber("windSpeed"),
+      shipSpeed: readNumber("shipSpeed"),
       cargoId: cargoSelect.value,
       tCargo: readNumber("tCargo"),
       fill: fill,
@@ -159,7 +167,7 @@
       const cargoWhy = result.reason
         || ((result.missing && result.missing.length) ? ("Missing input or property: " + result.missing.join(", ") + ".") : "The cargo calculation stopped.");
       status.textContent = cargoWhy;
-      total.textContent = "No tank total is given. A missing property was not invented.";
+      total.textContent = "No tank total is given. " + cargoWhy;
       table.innerHTML = "";
     } else {
       status.classList.toggle("hidden", !!result.complete);
@@ -176,13 +184,11 @@
       }
       if (result.complete) {
         total.textContent = "Tank total: " + fmt(result.totalKw, 2) + " kW";
-        if (result.provisional) total.textContent += ". Bottom and deck use a provisional extension of the nearest stated horizontal-plate formula.";
       } else total.textContent = "No verified tank total. The partial sum of calculated surfaces is " + fmt(result.partialKw, 2) + " kW; stopped surfaces are shown as 0 kW and are not included.";
       table.innerHTML = "<thead><tr><th>Surface</th><th>Area m²</th><th>kW</th><th>Status</th></tr></thead><tbody>"
         + result.surfaces.map(function (row) {
           const q = Number.isFinite(row.qKw) ? fmt(row.qKw, 2) : "0";
-          const provisional = row.trace && row.trace.some(function (step) { return step.provisional; });
-          const note = (row.reason ? row.status + ": " + row.reason : row.status) + (provisional ? " Provisional." : "");
+          const note = row.reason ? row.status + ": " + row.reason : row.status;
           const phase = row.phase ? " " + row.phase : "";
           const trace = traceHtml(row);
           return "<tr><td>" + row.label + "</td><td>" + fmt(row.area, 1) + "</td><td>" + q + "</td><td>" + note + phase + (trace ? "<div class=\"trace\">" + trace + "</div>" : "") + "</td></tr>";
@@ -207,7 +213,7 @@
   document.getElementById("tCargo").addEventListener("input", function () {
     document.getElementById("tCargo").dataset.auto = "0";
   });
-  ["draft", "tAir", "tSea", "fill", "tCargo", "tFwd", "tAft", "windSpeed", "brix", "rho", "beta", "viscosityCs", "coilDistanceMm", "emissivity", "lambdaSteel", "salinity"].forEach(function (id) {
+  ["draft", "tAir", "tSea", "fill", "tCargo", "tFwd", "tAft", "windSpeed", "shipSpeed", "brix", "rho", "beta", "viscosityCs", "coilDistanceMm", "emissivity", "lambdaSteel", "salinity"].forEach(function (id) {
     document.getElementById(id).addEventListener("input", calculate);
   });
   ["molassesType", "palmProduct"].forEach(function (id) {

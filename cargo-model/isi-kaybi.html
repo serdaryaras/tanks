@@ -34,7 +34,7 @@
               <input id="tSea" type="number" step="0.1" value="10" />
             </label>
             <label>Fill (%)
-              <input id="fill" type="number" step="1" min="1" max="100" value="100" />
+              <input id="fill" type="number" step="1" min="1" max="98" value="98" />
             </label>
             <label>Forward compartment air (°C)
               <input id="tFwd" type="number" step="0.1" value="15" />
@@ -45,8 +45,11 @@
             <label>Wind speed (m/s)
               <input id="windSpeed" type="number" step="0.1" min="0" value="5" />
             </label>
+            <label>Ship speed through water (m/s)
+              <input id="shipSpeed" type="number" step="0.1" min="0" value="1.5" />
+            </label>
           </div>
-          <p class="provisional">Provisional example values, all editable: draft 4.50 m, air 15 °C, sea 10 °C, fill 100%, forward compartment air 15 °C, aft compartment air 15 °C, and wind speed 5 m/s. The wind value is an example input. The entered value is wind speed, not ship-plus-wind relative speed. Enter 0 only to use still-air natural convection. If a compartment field or the wind field is cleared, that surface stops. A missing wind speed does not become still air.</p>
+          <p class="provisional">Provisional example values, all editable: draft 4.50 m, air 15 °C, sea 10 °C, fill 98%, forward compartment air 15 °C, aft compartment air 15 °C, wind speed 5 m/s, and ship speed through water 1.5 m/s. Fill cannot be greater than 98%. On the default cargo height 6.70 m, 98% fill gives ullage height 0.134 m. The wind value is an example input. The entered wind value is wind speed, not ship-plus-wind relative speed. Ship speed through water is a separate input for the bottom outer surface. The ship-speed value 1.5 m/s is provisional. Enter 0 for wind only to use still-air natural convection. If ship speed is 0, the bottom outer surface stops, because a still-water coefficient was not invented. If a compartment field, the wind field, or the ship-speed field is cleared, that surface stops. A missing wind speed does not become still air. A missing ship speed does not become a seawater speed.</p>
         </section>
         <section>
           <h2>Cargo</h2>
