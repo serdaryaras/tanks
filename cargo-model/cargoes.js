@@ -82,7 +82,7 @@
         { t: 70.00, rho: 878.41, mu: 14.14 },
         { t: 80.00, rho: 871.70, mu: 11.05 }
       ],
-      source: "Lee et al., Liquids 2025, 5, 13, Table 2, red palm oil, 0.1 MPa. Grade is red palm oil, not every palm oil. HeatlossTNO Table I palm viscosity is 35 cS at 40 °C and was not mixed into this curve."
+      source: "Lee et al., Liquids 2025, 5, 13, Table 2, red palm oil, 0.1 MPa. This is a separate red-palm-oil dataset. Table 1 prints oleic acid C18:1 56.60% and palmitic acid C16:0 21.60%. Those Lee liquid properties are not the ordinary crude-palm-oil calculation curve. HeatlossTNO Table I palm viscosity is 35 cS at 40 °C and was not mixed into this curve."
     },
     glycerol: {
       rows: [
@@ -170,7 +170,7 @@
     },
     "palm-oil": {
       kind: "solid fat",
-      finding: "Select palm oil, palm olein, or palm stearin. PORIM Bulletin 3, Tan, Ong and Oh, printed p. 23, Figure 3, gives separate slip points and separate solid-fat curves. A slip point is not complete melting. MPOB TT No. 375, June 2007, Table 1, gives certified solid-fat content of the palm-oil SRM: 4.05% at 35 °C and 1.25% at 40 °C, with a dash at 45 °C. A dash is not a printed zero and is not complete melting. Solid-layer thickness and solid conductivity were not sourced. Crude-oil free-surface emissivity 0.95 was not copied.",
+      finding: "Select palm oil, palm olein, or palm stearin. Ordinary crude palm oil uses the APO dataset. Lee red palm oil stays a separate dataset. A mushy layer, not a fully solid layer, is considered only on liquid-contact plating, bulkheads, and the bottom. Ullage plates stay on the gas path.",
       solidBelow: null,
       thickness: null,
       solidLambda: null
@@ -478,12 +478,160 @@
     return [];
   }
 
+  // Almeida et al., Appl. Sci. 2021, 11, 7094. Classical Elaeis guineensis crude palm oil, APO.
+  // Printed Table 2: density g/cm3 and viscosity cP. Density is stored as kg/m3. Viscosity is stored as mPa·s.
+  // The body text says viscosities are exhibited in Table 3; the printed Table 2 caption is the density and viscosity table, and printed Table 3 is the DSC table.
+  const APO_DENSITY = [
+    { t: 20, rho: 914.50 },
+    { t: 30, rho: 906.80 },
+    { t: 40, rho: 897.39 },
+    { t: 50, rho: 885.09 },
+    { t: 60, rho: 880.40 },
+    { t: 70, rho: 868.10 },
+    { t: 80, rho: 864.11 }
+  ];
+  const APO_MU = [
+    { t: 40, mu: 43.79 },
+    { t: 50, mu: 25.19 },
+    { t: 60, mu: 18.6 },
+    { t: 70, mu: 13.8 },
+    { t: 80, mu: 10.8 }
+  ];
+  const APO_DENSITY_MIN = 20;
+  const APO_DENSITY_MAX = 80;
+  const APO_MU_MIN = 40;
+  const APO_MU_MAX = 80;
+  const APO_MELTING_END_C = 38.67;
+  const APO_CRYSTAL_ONSET_C = 17.89;
+  const RBD_PALM_MELTED_C = 43.0;
+  const RBD_PALM_CRYSTAL_ONSET_C = 22.6;
+  // Okafor et al. preprint Figure 9 and printed p. 19. Palm oil, not APO.
+  // Printed endpoints: 0.181 W/(m·K) at 25 °C and 0.163 W/(m·K) at 75 °C.
+  // Intermediate values are Figure 9 readings, not a printed palm-oil table.
+  const PALM_MUSHY_LAMBDA = [
+    { t: 25, lambda: 0.181 },
+    { t: 35, lambda: 0.1745 },
+    { t: 45, lambda: 0.1691 },
+    { t: 55, lambda: 0.1668 },
+    { t: 65, lambda: 0.1644 },
+    { t: 75, lambda: 0.163 }
+  ];
+  const PALM_MUSHY_T_MIN = 25;
+  const PALM_MUSHY_T_MAX = 75;
+
+  function apoDensity(t) {
+    if (t < APO_DENSITY_MIN || t > APO_DENSITY_MAX) return null;
+    for (let i = 0; i < APO_DENSITY.length - 1; i += 1) {
+      const a = APO_DENSITY[i];
+      const b = APO_DENSITY[i + 1];
+      if (t >= a.t && t <= b.t) return lerp(t, a.t, b.t, a.rho, b.rho);
+    }
+    return APO_DENSITY[APO_DENSITY.length - 1].rho;
+  }
+
+  function apoBeta(t) {
+    if (t < APO_DENSITY_MIN || t > APO_DENSITY_MAX) return null;
+    let i = 0;
+    if (t >= APO_DENSITY[APO_DENSITY.length - 1].t) i = APO_DENSITY.length - 2;
+    else {
+      for (let k = 0; k < APO_DENSITY.length - 1; k += 1) {
+        if (t >= APO_DENSITY[k].t && t <= APO_DENSITY[k + 1].t) { i = k; break; }
+      }
+    }
+    const a = APO_DENSITY[i];
+    const b = APO_DENSITY[i + 1];
+    const rho = apoDensity(t);
+    if (!(rho > 0) || b.t === a.t) return null;
+    return -(b.rho - a.rho) / (rho * (b.t - a.t));
+  }
+
+  function apoMu(t) {
+    if (t < APO_MU_MIN || t > APO_MU_MAX) return null;
+    for (let i = 0; i < APO_MU.length - 1; i += 1) {
+      const a = APO_MU[i];
+      const b = APO_MU[i + 1];
+      if (t >= a.t && t <= b.t) {
+        const x = 1 / (t + 273.15);
+        const x0 = 1 / (a.t + 273.15);
+        const x1 = 1 / (b.t + 273.15);
+        const lnMu = Math.log(a.mu) + (x - x0) / (x1 - x0) * (Math.log(b.mu) - Math.log(a.mu));
+        return Math.exp(lnMu) / 1000;
+      }
+    }
+    return APO_MU[APO_MU.length - 1].mu / 1000;
+  }
+
+  function palmMushyLambda(t) {
+    if (t < PALM_MUSHY_T_MIN || t > PALM_MUSHY_T_MAX) return null;
+    for (let i = 0; i < PALM_MUSHY_LAMBDA.length - 1; i += 1) {
+      const a = PALM_MUSHY_LAMBDA[i];
+      const b = PALM_MUSHY_LAMBDA[i + 1];
+      if (t >= a.t && t <= b.t) return lerp(t, a.t, b.t, a.lambda, b.lambda);
+    }
+    return PALM_MUSHY_LAMBDA[PALM_MUSHY_LAMBDA.length - 1].lambda;
+  }
+
+  function palmMushyIntegral(tA, tB) {
+    const lo = Math.min(tA, tB);
+    const hi = Math.max(tA, tB);
+    if (lo < PALM_MUSHY_T_MIN || hi > PALM_MUSHY_T_MAX) return null;
+    if (!(hi > lo)) return 0;
+    let sum = 0;
+    let cursor = lo;
+    while (cursor < hi - 1e-12) {
+      let next = hi;
+      for (let i = 0; i < PALM_MUSHY_LAMBDA.length - 1; i += 1) {
+        const edge = PALM_MUSHY_LAMBDA[i + 1].t;
+        if (cursor < edge && edge < next) next = edge;
+      }
+      const lamA = palmMushyLambda(cursor);
+      const lamB = palmMushyLambda(next);
+      if (!(lamA > 0) || !(lamB > 0)) return null;
+      sum += 0.5 * (lamA + lamB) * (next - cursor);
+      cursor = next;
+    }
+    return tB >= tA ? sum : -sum;
+  }
+
+  function apoPropertiesAt(tC, extra) {
+    const rho = apoDensity(tC);
+    const beta = apoBeta(tC);
+    const mu = apoMu(tC);
+    if (!(rho > 0) || !(beta > 0) || !(mu > 0)) {
+      return {
+        ok: false,
+        missing: ["APO liquid density is tabulated from 20 to 80 °C and APO viscosity from 40 to 80 °C. Temperature " + Number(tC).toFixed(2) + " °C is outside the viscosity range or the density range. The table was not extrapolated. Below 40 °C the opened paper states that the palm oils were semi-solid and viscosity was not measured."],
+        reason: "APO liquid density is tabulated from 20 to 80 °C and APO viscosity from 40 to 80 °C. Temperature " + Number(tC).toFixed(2) + " °C is outside the viscosity range or the density range. The table was not extrapolated."
+      };
+    }
+    const cp = CP_KCAL["palm-oil"] * 4186.8;
+    const lambda = LAMBDA_SI["palm-oil"].value;
+    return {
+      ok: true,
+      rho: rho,
+      beta: beta,
+      cp: extra && extra.cp > 0 ? extra.cp : cp,
+      lambda: extra && extra.lambda > 0 ? extra.lambda : lambda,
+      nu: mu / rho,
+      mu: mu,
+      provisional: true,
+      notes: [
+        "Ordinary crude palm oil dataset: Almeida, Damaceno, Carvalho, Victor, Passos, Pontes, Cunha-Filho, Sampaio and Monteiro, Applied Sciences 2021, 11, 7094, classical Elaeis guineensis crude palm oil, APO.",
+        "Density: printed Table 2, APO 0.91450, 0.90680, 0.89739, 0.88509, 0.88040, 0.86810 and 0.86411 g/cm3 at 20, 30, 40, 50, 60, 70 and 80 °C. Linear interpolation in temperature. Thermal expansion is beta = -(rho_b - rho_a) / (rho (T_b - T_a)) from that linear density.",
+        "Dynamic viscosity: printed Table 2, APO 43.79, 25.19, 18.6, 13.8 and 10.8 cP at 40, 50, 60, 70 and 80 °C. The 20 °C and 30 °C viscosity cells are dashes. Interpolation is linear in ln(mu) versus 1/T(K). Viscosity was measured at 28 s^-1. Newtonian behaviour for natural convection is a model assumption.",
+        "Lee et al. 2025 red palm oil remains a separate dataset and was not mixed into this APO curve. Table 1 of that paper prints oleic acid 56.60% and palmitic acid 21.60%. APO Table 1 prints oleic acid 44.81%.",
+        "Specific heat 0.480 kcal/kg°C and liquid conductivity 0.1649 W/(m·K) are the values already stored for palm oil. They are not APO measurements from the opened 2021 paper.",
+        "Printed Table 3, APO second melting range ends at 38.67 °C. The third crystallization range ends at 17.89 °C. Cooling was 5 °C/min. The difference shows supercooling and thermal history. Temperatures below 38.67 °C are not treated automatically as 100% solid."
+      ]
+    };
+  }
+
   const PALM_PRODUCTS = {
     "palm-oil": {
       id: "palm-oil",
       label: "Palm oil",
       slip: 35.9,
-      finding: "PORIM Bulletin 3, Tan, Ong and Oh, printed p. 23, Figure 3: palm oil slip point 35.9 °C. Palm olein is 23.0 °C and palm stearin is 51.4 °C on the same figure. Those slip points are not applied to this palm-oil choice. MPOB TT No. 375, June 2007, Table 1, palm-oil SRM solid-fat content: 4.05% at 35 °C and 1.25% at 40 °C; the 45 °C cell is a dash, not a printed zero. Slip point is not complete melting. Solid-layer thickness and solid conductivity were not sourced, so a partially solid heat-loss number was not calculated. Lee et al. red palm oil density and viscosity were kept for the liquid table. MPOB Palm Oil Engineering Bulletin 106 gives a separate crude-palm-oil density and viscosity table starting at 45 °C; that table was not mixed into the red-palm-oil curve."
+      finding: "Ordinary crude palm oil uses the APO dataset from Almeida et al., Applied Sciences 2021, 11, 7094. Printed Table 2 gives APO density and viscosity. Printed Table 3 gives the APO second melting range ending at 38.67 °C and the third crystallization range ending at 17.89 °C. 38.67 °C is the APO reference interface, not a statement that every temperature below 38.67 °C is 100% solid. Lee et al., Liquids 2025, Table 1, red palm oil oleic acid 56.60% and palmitic acid 21.60%, remains a separate dataset and is not mixed with this APO curve. MPOB TT No. 375, June 2007, Table 1, palm-oil SRM solid-fat content: 24.18% at 20 °C, 7.64% at 30 °C and 1.25% at 40 °C; the 45 °C cell is a dash, not a printed zero. SFC is the solid fraction inside the oil, not the layer thickness. Okafor et al. palm-oil conductivity is a separate semi-solid sample: printed p. 19 gives 0.181 W/(m·K) at 25 °C and 0.163 W/(m·K) at 75 °C. That conductivity is the effective conductivity of semi-solid palm oil, not a constant solid conductivity. Zaliha et al., J. Oleo Sci. 67 (2018) 737–744, RBD palm oil completely melted at 43.0 °C and crystallization onset 22.6 °C, is a separate refined-oil reference and is not combined with palm olein, palm stearin, or the APO interface."
     },
     "palm-olein": {
       id: "palm-olein",
@@ -567,6 +715,9 @@
     if (id === "tallow" && !(extra.rho > 0 && extra.beta > 0 && extra.viscosityCs > 0)) {
       return tallowPropertiesAt(tC, extra);
     }
+    if (id === "palm-oil" && palmProductOf(extra) && palmProductOf(extra).id === "palm-oil" && !(extra.rho > 0 && extra.beta > 0 && extra.viscosityCs > 0)) {
+      return apoPropertiesAt(tC, extra);
+    }
     if (MINERAL[id] && !(extra.rho > 0 && extra.beta > 0 && extra.viscosityCs > 0)) {
       const p = mineralAt(id, tC);
       const nu = (extra.viscosityCs > 0 ? extra.viscosityCs : mineralViscosityCs(id, tC)) * 1e-6;
@@ -619,6 +770,18 @@
     if (id === "palm-oil") {
       const product = palmProductOf(overrides);
       if (!product) return PHASE[id];
+      if (product.id === "palm-oil") {
+        return {
+          kind: "solid fat",
+          finding: product.finding,
+          solidBelow: null,
+          solidBelowName: "APO melting-range end 38.67 °C (Almeida et al. 2021, printed Table 3). This is the APO reference interface, not a fully solid temperature.",
+          thickness: null,
+          solidLambda: null,
+          apoMushy: true,
+          referenceInterfaceC: APO_MELTING_END_C
+        };
+      }
       return {
         kind: "solid fat",
         finding: product.finding,
@@ -645,8 +808,8 @@
     "palm-oil": {
       usedCarriage: 35,
       usedUnloading: 50,
-      usedWhy: "The calculation keeps the current page values, carriage 35 °C and unloading 50 °C. They were not replaced by an internet range.",
-      internet: "FOSFA Heating Recommendations, effective 1 July 2025, page A-8, Palm Oil: voyage 32–40 °C, discharge 50–55 °C. Captainslog Cargo Information Scheme, Palm oil, update 07/29/97: voyage 50–60 °C, discharge 50–60 °C. The page carriage value 35 °C is inside the FOSFA voyage range and outside the Captainslog voyage range. The page unloading value 50 °C is the FOSFA discharge minimum and the Captainslog discharge minimum.",
+      usedWhy: "The calculation keeps the current page values, carriage 35 °C and unloading 50 °C. Codex CXC 36-1987, printed p. 10, Table 1, palm oil: storage and bulk shipments 32–40 °C, loading and discharge 50–55 °C. The 50 °C calculation is a ready-for-discharge cargo scenario. The 32–40 °C carriage range needs a separate semi-solid bulk model; the liquid path is not run for that range.",
+      internet: "Codex CXC 36-1987, printed p. 10, Table 1, Palm oil: storage and bulk shipments 32–40 °C, loading and discharge 50–55 °C. FOSFA Heating Recommendations, effective 1 July 2025, page A-8, Palm Oil: voyage 32–40 °C, discharge 50–55 °C. Captainslog Cargo Information Scheme, Palm oil, update 07/29/97: voyage 50–60 °C, discharge 50–60 °C. The page carriage value 35 °C is inside the Codex and FOSFA voyage range and outside the Captainslog voyage range. The page unloading value 50 °C is the Codex, FOSFA, and Captainslog discharge minimum.",
       tno: TNO_TABLE_I_MISSING + " HeatlossTNO records the same page values for palm oil; that record was not treated as an opened Table I."
     },
     "fatty-acids": {
@@ -754,6 +917,17 @@
     tallowBeta: tallowBeta,
     TALLOW_SOLID_LAMBDA: 0.181,
     TALLOW_AKTAY_LAMBDA: 0.2014,
-    TALLOW_REFERENCE_INTERFACE_C: 45
+    TALLOW_REFERENCE_INTERFACE_C: 45,
+    apoDensity: apoDensity,
+    apoMu: apoMu,
+    apoBeta: apoBeta,
+    palmMushyLambda: palmMushyLambda,
+    palmMushyIntegral: palmMushyIntegral,
+    APO_MELTING_END_C: APO_MELTING_END_C,
+    APO_CRYSTAL_ONSET_C: APO_CRYSTAL_ONSET_C,
+    RBD_PALM_MELTED_C: RBD_PALM_MELTED_C,
+    RBD_PALM_CRYSTAL_ONSET_C: RBD_PALM_CRYSTAL_ONSET_C,
+    PALM_MUSHY_LAMBDA: PALM_MUSHY_LAMBDA,
+    LEE_RED_PALM_OIL: TABLES["palm-oil"]
   };
 })(typeof window !== "undefined" ? window : globalThis);

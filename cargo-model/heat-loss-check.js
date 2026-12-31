@@ -337,25 +337,53 @@ const cane = context.HeatLossEngine.calculate({
 assert(cane.complete === false && cane.missing.join(" ").indexOf("non-Newtonian") >= 0, "cane molasses must not use a Newtonian formula");
 
 const palmOil = context.HeatLossEngine.calculate({
-  model: model, draft: 4.5, tAir: 15, tSea: 10, tFwd: 15, tAft: 15, windSpeed: 1,
+  model: model, draft: 4.5, tAir: 15, tSea: 10, tFwd: 15, tAft: 15, windSpeed: 5, shipSpeed: 1.5,
   cargoId: "palm-oil", tCargo: 50, fill: 0.98, emissivity: 0.9, salinity: 35, lambdaSteel: 52, coilDistanceMm: 200,
   overrides: { palmProduct: "palm-oil" }
 });
 const olein = context.HeatLossEngine.calculate({
-  model: model, draft: 4.5, tAir: 15, tSea: 10, tFwd: 15, tAft: 15, windSpeed: 1,
+  model: model, draft: 4.5, tAir: 15, tSea: 10, tFwd: 15, tAft: 15, windSpeed: 5, shipSpeed: 1.5,
   cargoId: "palm-oil", tCargo: 50, fill: 0.98, emissivity: 0.9, salinity: 35, lambdaSteel: 52, coilDistanceMm: 200,
   overrides: { palmProduct: "palm-olein" }
 });
 const stearin = context.HeatLossEngine.calculate({
-  model: model, draft: 4.5, tAir: 15, tSea: 10, tFwd: 15, tAft: 15, windSpeed: 1,
+  model: model, draft: 4.5, tAir: 15, tSea: 10, tFwd: 15, tAft: 15, windSpeed: 5, shipSpeed: 1.5,
   cargoId: "palm-oil", tCargo: 50, fill: 0.98, emissivity: 0.9, salinity: 35, lambdaSteel: 52, coilDistanceMm: 200,
   overrides: { palmProduct: "palm-stearin" }
 });
-assert(palmOil.phaseFinding.indexOf("35.9") >= 0, "palm oil finding must use the palm-oil slip point");
+assert(Math.abs(context.HeatLossCargoes.apoDensity(44.335) - 892.06) < 0.005, "APO density at the 50 °C / 38.67 °C film temperature must be 892.06 kg/m3");
+assert(Math.abs(context.HeatLossCargoes.apoMu(44.335) - 0.03431) < 5e-6, "APO viscosity at the film temperature must be 0.03431 Pa·s");
+assert(Math.abs(context.HeatLossCargoes.apoMu(44.335) / context.HeatLossCargoes.apoDensity(44.335) - 3.846e-5) < 2e-8, "APO kinematic viscosity at the film temperature must be 3.846e-5 m2/s");
+assert(Math.abs(context.HeatLossCargoes.LEE_RED_PALM_OIL.rows[2].mu - 35.99) < 1e-9, "Lee red palm oil must stay a separate dataset");
+assert(context.HeatLossCargoes.TALLOW_SOLID_LAMBDA === 0.181, "tallow solid conductivity 0.181 must stay a tallow value");
+assert(palmOil.phaseFinding.indexOf("38.67") >= 0 && palmOil.phaseFinding.indexOf("APO") >= 0, "palm oil finding must use the APO melting-range end");
+assert(palmOil.phaseFinding.indexOf("56.60") >= 0, "palm oil finding must keep Lee red palm oil separate");
 assert(olein.phaseFinding.indexOf("23.0") >= 0 && olein.phaseFinding.indexOf("35.9") >= 0, "olein finding must name the olein slip point and say the palm-oil slip point is not applied");
 assert(stearin.phaseFinding.indexOf("51.4") >= 0, "stearin finding must use the stearin slip point");
 assert(olein.phaseFinding !== stearin.phaseFinding, "palm product choice must change the solidification finding");
-assert(palmOil.totalKw == null && olein.totalKw == null, "palm products must not invent a tank total while solid-layer data are missing");
+assert(olein.totalKw == null && stearin.totalKw == null, "palm olein and palm stearin must not invent a tank total while their properties are missing");
+assert(palmOil.surfaces.length > 0, "ordinary crude palm oil at 50 °C must list surfaces");
+assert(palmOil.palmInterfaceC === 38.67, "ordinary crude palm oil must use the APO interface 38.67 °C");
+assert(palmOil.palmReadyForDischarge === true, "the 50 °C palm calculation must be labelled ready for discharge");
+const palmUllage = palmOil.surfaces.find(function (row) { return row.id === "port-ullage-dry" || row.id === "port-ullage-wet"; });
+if (palmUllage) {
+  assert(palmUllage.gasPath === true && palmUllage.solidLayerPath === false, "a palm ullage surface must stay on the gas path");
+  assert(String(palmUllage.reason + palmUllage.phase).indexOf("solidification check") >= 0 || String(palmUllage.phase).indexOf("gas path") >= 0, "an ullage plate temperature must not start a palm solidification check");
+}
+const palmSide = palmOil.surfaces.find(function (row) { return row.id === "port-dry"; });
+assert(palmSide && palmSide.status === "calculated" && palmSide.qKw > 0, "the palm air-side surface must calculate on the 50 °C ready-for-discharge case");
+assert(palmSide.tInner > 38.67 && palmSide.solidLayer === false, "when the single-phase palm wall stays above the APO interface, the mushy thickness is not positive");
+const palmBottom = palmOil.surfaces.find(function (row) { return row.id === "bottom"; });
+assert(palmBottom && palmBottom.status === "stopped" && String(palmBottom.reason).indexOf("below 25") >= 0, "the palm bottom must stop when the inner wall is below the verified conductivity range");
+assert(palmOil.totalKw == null, "palm oil must not invent a tank total while the bottom or deck is Unavailable");
+assert(Number.isFinite(palmOil.partialKw) && palmOil.partialKw > 0, "palm oil must still report the calculated-surface sum");
+const palmCarriage = context.HeatLossEngine.calculate({
+  model: model, draft: 4.5, tAir: 15, tSea: 10, tFwd: 15, tAft: 15, windSpeed: 5, shipSpeed: 1.5,
+  cargoId: "palm-oil", tCargo: 35, fill: 0.98, emissivity: 0.9, salinity: 35, lambdaSteel: 52, coilDistanceMm: 200,
+  overrides: { palmProduct: "palm-oil" }
+});
+assert(palmCarriage.complete === false && String(palmCarriage.reason).indexOf("32–40") >= 0, "palm carriage 35 °C must not run the liquid path");
+assert(!palmCarriage.surfaces.length, "the 32–40 °C palm carriage stop must not calculate liquid-path surfaces");
 
 const solids = model.solids.filter(function (s) { return s.role !== "outer" && s.role !== "inner" && s.kind !== "plate"; });
 const cargoInterior = solids.filter(function (s) {
@@ -493,3 +521,9 @@ validCrude.surfaces.forEach(function (row) {
   console.log("valid", row.id, row.status, row.qKw, row.reason ? String(row.reason).slice(0, 180) : "");
 });
 console.log("glycerol side", glycerolSide.qKw);
+console.log("palm 50 complete", palmOil.complete, "totalKw", palmOil.totalKw, "partialKw", palmOil.partialKw, "reason", palmOil.reason);
+palmOil.surfaces.forEach(function (row) {
+  console.log("palm", row.id, row.status, row.qKw, row.tInner, row.deltaM, row.reason ? String(row.reason).slice(0, 220) : "");
+});
+console.log("APO film", 44.335, context.HeatLossCargoes.apoDensity(44.335), context.HeatLossCargoes.apoMu(44.335), context.HeatLossCargoes.apoMu(44.335) / context.HeatLossCargoes.apoDensity(44.335));
+console.log("palm carriage", palmCarriage.reason);

@@ -175,7 +175,7 @@
     if (molasses) {
       note.textContent = "Molasses voyage default 37 °C is provisional and editable. It is inside the Framo voyage range 35–38 °C (Framo Services, General guidelines for molasses discharge, pp. 1–2). 40 °C is the Framo maximum discharge temperature, not a minimum. Type and Brix are required. The Olbrich table is one beet sample at 78.4 Brix.";
     } else if (palm) {
-      note.textContent = "Palm product is required. PORIM Bulletin 3, printed p. 23, Figure 3: slip points palm olein 23.0 °C, palm oil 35.9 °C, palm stearin 51.4 °C. A slip point is not complete melting. The palm-oil slip point is not applied to olein or stearin.";
+      note.textContent = "Palm product is required. Ordinary crude palm oil uses the APO dataset: density and viscosity from Almeida et al. 2021 printed Table 2, reference interface 38.67 °C from printed Table 3. Lee red palm oil stays a separate dataset. The 50 °C calculation is a ready-for-discharge scenario. Carriage 32–40 °C needs a separate semi-solid model. Palm olein and palm stearin stay separate and are not given the APO curve.";
     } else if (cargoSelect.value === "tallow") {
       note.textContent = "Tallow uses Cavalcanti 2008 O-SB density and dynamic viscosity from 50 to 80 °C. Ullage surfaces use gas convection and radiation only. A solid fat layer is considered only on liquid-contact plating, bulkheads, and the bottom. The reference interface is 45 °C, with sensitivity scenarios at 40 °C and 50 °C. Deck radiation uses εcargo = 1 as an upper bound, not as a measured tallow emissivity. Results are a reference calculation, not a verified O-SB result.";
     } else {
@@ -312,6 +312,8 @@
       }
       if (result.complete && result.cargoId === "tallow") {
         total.textContent = "Tallow reference tank total: " + fmt(result.totalKw, 2) + " kW at interface " + fmt(result.tallowInterfaceC, 0) + " °C. This is not a verified O-SB result.";
+      } else if (result.cargoId === "palm-oil" && result.palmInterfaceC) {
+        total.textContent = (result.complete ? ("Palm-oil reference tank total: " + fmt(result.totalKw, 2) + " kW") : ("No verified tank total. The partial sum of calculated surfaces is " + fmt(result.partialKw, 2) + " kW; stopped surfaces are Unavailable and are not included.")) + " APO interface " + fmt(result.palmInterfaceC, 2) + " °C. Ready-for-discharge scenario. Physical reference calculation, not a ship-verified result.";
       } else if (result.complete) {
         total.textContent = "Tank total: " + fmt(result.totalKw, 2) + " kW" + (result.provisional ? " (provisional)" : "");
       } else total.textContent = "No verified tank total. The partial sum of calculated surfaces is " + fmt(result.partialKw, 2) + " kW; stopped surfaces are Unavailable and are not included.";

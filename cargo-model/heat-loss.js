@@ -405,7 +405,7 @@
     film.pr = film.mu * film.cp / film.lambda;
     bulk.pr = bulk.mu * bulk.cp / bulk.lambda;
     if (!wall.ok) {
-      if (id === "tallow") {
+      if (id === "tallow" || id === "palm-oil") {
         return { ok: true, film: film, bulk: bulk, wall: null, wallReason: wall.reason || (wall.missing && wall.missing.join(", ")) };
       }
       return wall;
@@ -647,6 +647,32 @@
 
   function tallowSolidNote() {
     return "Solid-layer conductivity 0.181 W/(m·K) is the literature reference value from Umar et al. 2018, Table 2, printed p. 526, and Astika et al. 2021, Table 2, printed p. 20 (0.1810 W/(m·K)). It was not measured on Cavalcanti O-SB. Aktay 2025, Table 7, printed p. 41, beef fat 0.2014 W/(m·K) is a comparison value only, because the opened thesis does not clearly state the measurement temperature and phase. Aktay is not the calculation conductivity.";
+  }
+
+  const APO_REFERENCE_INTERFACE_C = Cargoes.APO_MELTING_END_C;
+
+  function palmApoSelected(cargoId, overrides) {
+    return cargoId === "palm-oil" && overrides && overrides.palmProduct === "palm-oil";
+  }
+
+  function palmInterfaceC(input) {
+    const entered = num(input && input.palmInterfaceC, NaN);
+    return Number.isFinite(entered) ? entered : APO_REFERENCE_INTERFACE_C;
+  }
+
+  function palmFilmC(tBulk, tInterface) {
+    return 0.5 * (tBulk + tInterface);
+  }
+
+  function palmMushyNote() {
+    return "Mushy-layer conductivity is the Okafor et al. palm-oil effective conductivity of semi-solid palm oil, not a pure solid phase and not the APO sample. Printed preprint p. 19: 0.181 W/(m·K) at 25 °C and 0.163 W/(m·K) at 75 °C. Intermediate Figure 9 readings used for piecewise linear interpolation: 0.1745 at 35 °C, 0.1691 at 45 °C, 0.1668 at 55 °C and 0.1644 at 65 °C. Below 25 °C there is no verified conductivity. Tallow solid conductivity 0.181 W/(m·K) is a tallow value and is not reused as a constant palm conductivity.";
+  }
+
+  function palmCarriageStop(tCargo) {
+    if (tCargo >= 32 && tCargo <= 40) {
+      return "Cargo temperature " + Number(tCargo).toFixed(2) + " °C is inside the Codex CXC 36-1987 carriage range 32–40 °C. That range is a semi-solid bulk cargo. A separate model is required. The liquid path was not run.";
+    }
+    return null;
   }
 
   function solveLinear(matrix, rhs) {
@@ -926,12 +952,17 @@
       return blockedResult("Missing input or property: " + blocked.join(", ") + ".");
     }
 
+    const palmApo = palmApoSelected(cargoId, overrides);
+    if (palmApo) {
+      const carriageStop = palmCarriageStop(tCargo);
+      if (carriageStop) return blockedResult(carriageStop + " " + (phase ? phase.finding : ""));
+    }
     const bulkProps = Cargoes.propertiesAt(cargoId, tCargo, overrides);
     if (!bulkProps.ok && cargoId !== "tallow") {
       const why = (bulkProps.missing && bulkProps.missing.join(", ")) || bulkProps.reason || "cargo properties";
       return blockedResult("Cargo properties could not be evaluated: " + why + ".");
     }
-    if (cargoId !== "tallow" && phase && !phase.sfcUntabulated && phase.solidBelow != null && !(tCargo > phase.solidBelow) && (phase.kind === "solid fat" || phase.kind === "freezing")) {
+    if (cargoId !== "tallow" && !palmApo && phase && !phase.sfcUntabulated && phase.solidBelow != null && !(tCargo > phase.solidBelow) && (phase.kind === "solid fat" || phase.kind === "freezing")) {
       return blockedResult("Cargo temperature is not above the sourced " + phase.solidBelowName + ". " + phase.finding);
     }
 
@@ -965,6 +996,10 @@
       if (cargoId === "tallow") {
         film.provisional = true;
         film.source = (film.source || "") + " Tallow reference calculation. " + ((packed.film.notes && packed.film.notes.join(" ")) || "");
+      }
+      if (palmApoSelected(cargoId, overrides)) {
+        film.provisional = true;
+        film.source = (film.source || "") + " APO crude-palm-oil reference calculation. Newtonian behaviour for natural convection is a model assumption. Viscosity was measured at 28 s^-1. " + ((packed.film.notes && packed.film.notes.join(" ")) || "");
       }
       return film;
     }
@@ -1403,6 +1438,211 @@
       };
     }
 
+    function palmLiquidFilmReady(tInterface) {
+      const filmT = palmFilmC(tCargo, tInterface);
+      const packed = Cargoes.propertiesAt("palm-oil", filmT, overrides);
+      if (packed && packed.ok) return { ok: true, filmT: filmT, packed: packed };
+      const why = (packed && (packed.reason || (packed.missing && packed.missing.join(", ")))) || "APO liquid properties";
+      return {
+        ok: false,
+        filmT: filmT,
+        reason: "Liquid film temperature " + filmT.toFixed(3) + " °C is outside the APO viscosity table 40–80 °C. The table was not extended. " + why
+      };
+    }
+
+    function palmMushyThickness(Tw, tInterface, q) {
+      if (!(q > 0)) return { ok: false, reason: "Mushy-layer heat flux was not positive." };
+      if (Tw < Cargoes.PALM_MUSHY_LAMBDA[0].t) {
+        return { ok: false, reason: "Inner wall " + Tw.toFixed(2) + " °C is below 25 °C. Okafor palm-oil conductivity is verified only from 25 to 75 °C. Below 25 °C there is no verified data. This surface is Unavailable." };
+      }
+      if (Tw > 75 || tInterface > 75 || tInterface < 25) {
+        return { ok: false, reason: "Mushy-layer temperatures Tw " + Tw.toFixed(2) + " °C and Ti " + Number(tInterface).toFixed(2) + " °C are outside the verified Okafor conductivity range 25–75 °C." };
+      }
+      const integral = Cargoes.palmMushyIntegral(Tw, tInterface);
+      if (!(integral > 0)) return { ok: false, reason: "The mushy-layer conductivity integral could not be formed from Tw to Ti." };
+      return { ok: true, deltaM: integral / q, integral: integral };
+    }
+
+    function solvePalmVertical(length, spec, tInterface) {
+      const ready = palmLiquidFilmReady(tInterface);
+      if (!ready.ok) return ready;
+      const film = cargoVertical(tInterface, length);
+      if (!film.ok) return film;
+      const qLiquid = film.h * (tCargo - tInterface);
+      const atInterface = outerPathFromInner(tInterface, spec);
+      if (!atInterface || !atInterface.ok) return atInterface;
+      if (!(qLiquid > 0) || atInterface.qFlux <= qLiquid) {
+        const single = solveSeries({
+          tHot: tCargo,
+          tCold: spec.tCold,
+          tInnerStart: null,
+          tIn: spec.tIn,
+          tOut: spec.tOut,
+          lambdaSteel: lambdaSteel,
+          cargoH: function (tWall) { return cargoVertical(tWall, length); },
+          gap: spec.gap,
+          outerH: spec.outerH
+        });
+        if (single && single.ok) {
+          single.solidLayer = false;
+          single.deltaM = 0;
+          single.interfaceC = tInterface;
+          single.phaseNote = "Single-phase liquid path. The mushy-layer thickness was not positive at the APO reference interface " + tInterface + " °C, so the liquid calculation was kept.";
+        }
+        return single;
+      }
+      let hL = film.h;
+      let q = qLiquid;
+      let path = null;
+      let Tw = tInterface;
+      let delta = 0;
+      let integral = 0;
+      for (let i = 0; i < 25; i += 1) {
+        const filmNow = cargoVertical(tInterface, length);
+        if (!filmNow.ok) return filmNow;
+        hL = filmNow.h;
+        q = hL * (tCargo - tInterface);
+        path = wallForRequiredFlux(spec, q);
+        if (!path || !path.ok) return path;
+        Tw = path.tInner;
+        const thick = palmMushyThickness(Tw, tInterface, q);
+        if (!thick.ok) return thick;
+        delta = thick.deltaM;
+        integral = thick.integral;
+        if (Math.abs((path.Rext || 0) - (atInterface.Rext || 0)) < 1e-8 && i > 2) break;
+        atInterface.Rext = path.Rext;
+      }
+      if (!(delta > 0)) {
+        const single = solveSeries({
+          tHot: tCargo,
+          tCold: spec.tCold,
+          tInnerStart: null,
+          tIn: spec.tIn,
+          tOut: spec.tOut,
+          lambdaSteel: lambdaSteel,
+          cargoH: function (tWall) { return cargoVertical(tWall, length); },
+          gap: spec.gap,
+          outerH: spec.outerH
+        });
+        if (single && single.ok) {
+          single.solidLayer = false;
+          single.deltaM = delta;
+          single.interfaceC = tInterface;
+          single.phaseNote = "The mushy-layer thickness was not positive, so the calculation returned to the single-phase liquid path.";
+        }
+        return single;
+      }
+      return {
+        ok: true,
+        qFlux: q,
+        U: q / (tCargo - spec.tCold),
+        tInner: Tw,
+        tOuter: path.tOuter,
+        hCargo: hL,
+        solidLayer: true,
+        mushyLayer: true,
+        deltaM: delta,
+        interfaceC: tInterface,
+        Rext: path.Rext,
+        cargoSource: "Liquid-side natural convection to the liquid/mush interface. q = hL × (Tb − Ti). Film temperature " + ready.filmT.toFixed(3) + " °C. " + (film.source || ""),
+        outerSource: path.outer && path.outer.source,
+        gapNote: path.gap ? path.gap.note : "single wall",
+        raCargo: film.ra,
+        phaseNote: "Stationary mushy-layer reference solution. Interface " + tInterface + " °C is the APO printed Table 3 melting-range end, not a statement that the cargo is 100% solid below that temperature. q = hL × (Tb − Ti). Tw = Te + q × Rext = " + Tw.toFixed(2) + " °C. δ = [∫ λeff(T) dT from Tw to Ti] / q = " + (delta * 1000).toFixed(2) + " mm. Layer thickness comes from the heat balance. SFC percent was not converted into thickness. " + palmMushyNote() + " This is a physical reference calculation, not a ship-verified result. Real formation and thickness depend on voyage time, cooling rate and motion.",
+        trace: [
+          traceFrom(film, "Liquid film to the interface"),
+          {
+            role: "Mushy-layer heat balance",
+            formula: "q = hL × (Tb − Ti); Tw = Te + q × Rext; δ = [∫ λeff(T) dT from Tw to Ti] / q; Q = q × A",
+            source: "Steady liquid-to-interface convection and conduction through the mushy layer and the outer resistance. " + palmMushyNote(),
+            page: "Almeida et al. 2021 printed Table 3; Okafor et al. preprint Figure 9 and printed p. 19",
+            propsText: "Tb " + tCargo + " °C, Ti " + tInterface + " °C, Te " + spec.tCold + " °C, hL " + hL.toPrecision(4) + " W/m2K, Rext " + path.Rext.toPrecision(4) + " m2K/W, ∫λ dT " + integral.toPrecision(4) + " W/m, δ " + (delta * 1000).toFixed(2) + " mm.",
+            h: hL
+          },
+          path.outer ? traceFrom(path.outer, "Outer film") : null,
+          path.gap ? traceFrom(path.gap, "Gap") : null
+        ].filter(Boolean)
+      };
+    }
+
+    function solvePalmBottom(spec, tInterface, lambdaLiquid) {
+      const D = stagnantM;
+      const atColdCheck = outerPathFromInner(0.5 * (tInterface + spec.tCold), spec);
+      if (!atColdCheck || !atColdCheck.ok) return atColdCheck;
+      let Rext = atColdCheck.Rext;
+      let delta = 0;
+      let q = 0;
+      let Tw = tInterface;
+      let path = atColdCheck;
+      let integral = 0;
+      for (let i = 0; i < 40; i += 1) {
+        let lo = 1e-6;
+        let hi = Math.max(1e-5, D - 1e-6);
+        let matched = null;
+        for (let k = 0; k < 40; k += 1) {
+          const mid = 0.5 * (lo + hi);
+          const qLiquid = lambdaLiquid * (tCargo - tInterface) / (D - mid);
+          const trialPath = wallForRequiredFlux(spec, qLiquid);
+          if (!trialPath || !trialPath.ok) return trialPath;
+          const thick = palmMushyThickness(trialPath.tInner, tInterface, qLiquid);
+          if (!thick.ok) return thick;
+          matched = { delta: mid, q: qLiquid, path: trialPath, thick: thick };
+          if (thick.deltaM > mid) lo = mid;
+          else hi = mid;
+          if (Math.abs(thick.deltaM - mid) < 1e-7) break;
+        }
+        if (!matched) return { ok: false, reason: "Bottom mushy-layer thickness could not be solved inside the stagnant layer." };
+        delta = matched.thick.deltaM;
+        q = matched.q;
+        path = matched.path;
+        Tw = path.tInner;
+        integral = matched.thick.integral;
+        if (!(delta > 0)) {
+          return { ok: true, solidLayer: false, deltaM: delta, useSinglePhase: true };
+        }
+        if (delta >= D) {
+          return {
+            ok: false,
+            reason: "Bottom mushy-layer thickness " + (delta * 1000).toFixed(1) + " mm exceeds the stagnant-layer thickness D = " + (D * 1000).toFixed(1) + " mm. The steady two-layer model is not valid on this surface."
+          };
+        }
+        if (Math.abs(path.Rext - Rext) < 1e-7 && Math.abs(delta - matched.delta) < 1e-6) {
+          Rext = path.Rext;
+          break;
+        }
+        Rext = path.Rext;
+        delta = matched.delta;
+      }
+      return {
+        ok: true,
+        qFlux: q,
+        U: q / (tCargo - spec.tCold),
+        tInner: Tw,
+        tOuter: path.tOuter,
+        solidLayer: true,
+        mushyLayer: true,
+        deltaM: delta,
+        interfaceC: tInterface,
+        Rext: Rext,
+        cargoSource: "Bottom stagnant layer. Liquid part and mushy part are solved together. q = (Tb − Ti) / [(D − δ)/λliquid] = [∫ λeff(T) dT from Tw to Ti] / δ. D is the stagnant-layer thickness from the coil placement, TNO 86 M printed p. 9. δ is an output.",
+        outerSource: path.outer && path.outer.source,
+        gapNote: path.gap ? path.gap.note : "double bottom",
+        phaseNote: "Bottom stationary mushy-layer reference solution at APO interface " + tInterface + " °C. δ = " + (delta * 1000).toFixed(2) + " mm, D = " + (D * 1000).toFixed(1) + " mm. Liquid and mushy parts were solved together inside the stagnant layer. SFC percent was not converted into thickness. " + palmMushyNote() + " Liquid conductivity is the stored palm-oil figure 0.1649 W/(m·K), not an APO measurement. This is a physical reference calculation, not a ship-verified result.",
+        trace: [
+          {
+            role: "Bottom liquid and mushy balance",
+            formula: "q = (Tb − Ti) / [(D − δ)/λliquid]; q = [∫ λeff(T) dT from Tw to Ti] / δ; Tw = Te + q × Rext",
+            source: "Stagnant liquid layer and mushy layer in series. " + palmMushyNote(),
+            page: "TNO 86 M printed p. 9; Almeida et al. 2021 printed Table 3; Okafor et al. preprint Figure 9",
+            propsText: "Tb " + tCargo + " °C, Ti " + tInterface + " °C, Te " + spec.tCold + " °C, D " + (D * 1000).toFixed(1) + " mm, δ " + (delta * 1000).toFixed(2) + " mm, λliquid " + lambdaLiquid + " W/mK, ∫λ dT " + integral.toPrecision(4) + " W/m, Rext " + Rext.toPrecision(4) + " m2K/W.",
+            h: q / Math.max(tCargo - Tw, 1e-9)
+          },
+          path.outer ? traceFrom(path.outer, "Outer film") : null,
+          path.gap ? traceFrom(path.gap, "Gap") : null
+        ].filter(Boolean)
+      };
+    }
+
     function solveTallowUllage(tInterfaceIgnored) {
       const H = areas.ullageHeight;
       if (!(H > 0)) return { ok: false, reason: "Ullage height is missing." };
@@ -1609,7 +1849,7 @@
       return true;
     }
 
-    const tInterface = cargoId === "tallow" ? tallowInterfaceC(input) : null;
+    const tInterface = cargoId === "tallow" ? tallowInterfaceC(input) : (palmApo ? palmInterfaceC(input) : null);
     let tallowUllage = null;
 
     function sidePatch(id, label, patch, wet) {
@@ -1628,6 +1868,8 @@
       };
       const solved = cargoId === "tallow"
         ? solveTallowVertical(patch.length, spec, tInterface)
+        : palmApo
+        ? solvePalmVertical(patch.length, spec, tInterface)
         : solveSeries({
           tHot: tCargo,
           tCold: spec.tCold,
@@ -1652,10 +1894,10 @@
         deltaM: solved.deltaM,
         interfaceC: solved.interfaceC
       };
-      const ok = cargoId === "tallow"
+      const ok = cargoId === "tallow" || palmApo
         ? finishSurface(row, null)
         : finishSurface(row, solidLayerStop(phase, solved.tInner, tCargo));
-      if (cargoId === "tallow" && solved.phaseNote) row.phase = solved.phaseNote;
+      if ((cargoId === "tallow" || palmApo) && solved.phaseNote) row.phase = solved.phaseNote;
       addSurface(row);
       return ok;
     }
@@ -1690,7 +1932,14 @@
         sources: [solved.cargoSource, solved.outerSource, solved.gapNote],
         trace: solved.trace
       };
-      const ok = finishSurface(row, solidLayerStop(phase, solved.tInner, tCargo));
+      const ok = palmApo
+        ? finishSurface(row, null)
+        : finishSurface(row, solidLayerStop(phase, solved.tInner, tCargo));
+      if (palmApo) {
+        row.phase = "No mushy layer. This ullage surface touches the tank gas volume, not the liquid oil. A plate temperature on this surface does not start a palm-oil solidification check.";
+        row.solidLayerPath = false;
+        row.gasPath = true;
+      }
       addSurface(row);
       return ok;
     }
@@ -1753,7 +2002,29 @@
         outerH: function (tWall) { return shipBottomOuter(tWall); }
       };
       let solved = null;
-      if (cargoId === "tallow") {
+      if (palmApo) {
+        const two = solvePalmBottom(bottomSpec, tInterface, lambdaCargo);
+        if (two && two.ok && two.useSinglePhase) {
+          solved = solveSeries({
+            tHot: tCargo,
+            tCold: bottomSpec.tCold,
+            tIn: tInBot,
+            tOut: tOutBot,
+            lambdaSteel: lambdaSteel,
+            cargoH: function () {
+              return { ok: true, h: lambdaCargo / stagnantM, formula: "h = lambda / delta", source: "TNO 86 M printed p. 9, stagnant layer about 3/4 of coil-to-bottom distance, alpha ≈ lambda/delta", page: "TNO 86 M printed p. 9", ra: 0, evalT: tCargo, propsText: "Cargo lambda " + lambdaCargo + " W/mK at cargo temperature " + tCargo + " °C. Stagnant layer " + (stagnantM * 1000).toFixed(1) + " mm." };
+            },
+            gap: bottomSpec.gap,
+            outerH: bottomSpec.outerH
+          });
+          if (solved && solved.ok) {
+            solved.solidLayer = false;
+            solved.phaseNote = "Bottom stayed on the stagnant liquid-layer model because the mushy-layer thickness was not positive.";
+          }
+        } else {
+          solved = two;
+        }
+      } else if (cargoId === "tallow") {
         const two = solveTallowBottom(bottomSpec, tInterface, lambdaCargo);
         if (two && two.ok && two.useSinglePhase) {
           solved = solveSeries({
@@ -1794,7 +2065,7 @@
         allOk = false;
       } else {
         const row = { id: "bottom", label: "Bottom", area: areas.bottom.area, qKw: solved.qFlux * areas.bottom.area / 1000, U: solved.U, status: "calculated", tInner: solved.tInner, tOuter: solved.tOuter, sources: [solved.cargoSource, solved.outerSource, solved.gapNote], trace: solved.trace, solidLayer: !!solved.solidLayer, deltaM: solved.deltaM, interfaceC: solved.interfaceC };
-        if (cargoId === "tallow") {
+        if (cargoId === "tallow" || palmApo) {
           finishSurface(row, null);
           if (solved.phaseNote) row.phase = solved.phaseNote;
           addSurface(row);
@@ -1835,8 +2106,16 @@
         allOk = false;
       } else {
         const row = { id: "deck", label: "Deck", area: areas.deck.area, qKw: solved.qFlux * areas.deck.area / 1000, U: solved.U, status: "calculated", tInner: solved.tInner, tOuter: solved.tOuter, sources: [solved.cargoSource, solved.outerSource], trace: solved.trace };
-        allOk = finishSurface(row, solidLayerStop(phase, solved.tInner, tCargo)) && allOk;
-        addSurface(row);
+        if (palmApo) {
+          finishSurface(row, null);
+          row.phase = "No mushy layer. The deck faces the ullage gas. A deck temperature does not start a palm-oil solidification check.";
+          row.solidLayerPath = false;
+          row.gasPath = true;
+          addSurface(row);
+        } else {
+          allOk = finishSurface(row, solidLayerStop(phase, solved.tInner, tCargo)) && allOk;
+          addSurface(row);
+        }
       }
     }
 
@@ -1887,6 +2166,8 @@
       }
       const solved = cargoId === "tallow"
         ? solveTallowVertical(liquidBulkLength, { tCold: tComp, tIn: tBulk, tOut: 0, gap: null, outerH: endOuter }, tInterface)
+        : palmApo
+        ? solvePalmVertical(liquidBulkLength, { tCold: tComp, tIn: tBulk, tOut: 0, gap: null, outerH: endOuter }, tInterface)
         : solveSeries({
           tHot: tCargo,
           tCold: tComp,
@@ -1902,10 +2183,53 @@
         allOk = false;
         return;
       }
-      const ullageAdd = tallowUllage && tallowUllage.ok
+      let ullageAdd = tallowUllage && tallowUllage.ok
         ? tallowUllage.rows.find(function (row) { return row.id === (id === "forward" ? "forward-ullage" : "aft-ullage"); })
         : null;
-      let qBulk = solved.qFlux * (cargoId === "tallow" ? liquidBulkArea : areaBulk) / 1000;
+      if (palmApo && areas.ullageHeight > 1e-9) {
+        const ullageLength = Math.max(areas.ullageHeight, 1e-6);
+        const ullageSolved = solveSeries({
+          tHot: tCargo,
+          tCold: tComp,
+          tIn: tBulk,
+          tOut: 0,
+          lambdaSteel: lambdaSteel,
+          cargoH: function (tWall) { return ullageVerticalGas(tWall, ullageLength); },
+          outerH: function (tWall) {
+            if (Math.abs(tWall - tComp) < 1e-9) return { ok: true, h: 0, source: "equal temperature", formula: "equal temperature" };
+            const tf = 0.5 * (tWall + tComp);
+            if (tf < AIR_TABLE[0].t || tf > AIR_TABLE[AIR_TABLE.length - 1].t) {
+              return { ok: false, reason: "Compartment air film temperature " + tf.toFixed(2) + " °C is outside the dry-air table." };
+            }
+            const air = airProps(tf);
+            const ra = rayleigh(air, tWall - tComp, ullageLength);
+            const corr = churchillChu(ra, air.pr);
+            if (!corr.ok) {
+              corr.reason = corr.reason + " Calculated Rayleigh number " + ra.toExponential(3) + ".";
+              return corr;
+            }
+            return {
+              ok: true,
+              h: corr.nu * air.lambda / ullageLength,
+              ra: ra,
+              formula: "Nu = [0.825 + 0.387 Ra^(1/6) / (1 + (0.492/Pr)^(9/16))^(8/27)]^2",
+              source: corr.source + ". Bulkhead ullage strip. Characteristic length is the ullage height. Compartment air is treated as still air.",
+              evalT: tf,
+              propsText: propLine(air, tf, "Compartment-air film properties")
+            };
+          }
+        });
+        if (!ullageSolved || !ullageSolved.ok) {
+          addSurface({ id: id, label: label, area: areaBulk, qKw: null, status: "stopped", reason: (ullageSolved && ullageSolved.reason) || "The bulkhead ullage strip could not be solved on the gas path." });
+          allOk = false;
+          return;
+        }
+        ullageAdd = {
+          qKw: ullageSolved.qFlux * (env.cargoBreadth * areas.ullageHeight) / 1000,
+          trace: ullageSolved.trace
+        };
+      }
+      let qBulk = solved.qFlux * ((cargoId === "tallow" || palmApo) ? liquidBulkArea : areaBulk) / 1000;
       if (ullageAdd && Number.isFinite(ullageAdd.qKw)) qBulk += ullageAdd.qKw;
       const row = {
         id: id,
@@ -1919,10 +2243,10 @@
         tOuter: solved.tOuter,
         solidLayer: !!solved.solidLayer,
         deltaM: solved.deltaM,
-        sources: [solved.cargoSource, solved.outerSource, "Entered compartment air temperature " + tComp + " °C. Compartment length " + (id === "forward" ? env.fwdLength : env.aftLength) + " m was not used to invent an air temperature."].concat(cargoId === "tallow" ? ["Liquid-contact bulkhead area " + liquidBulkArea.toFixed(2) + " m² uses the liquid or solid-layer path. The ullage strip " + (env.cargoBreadth * areas.ullageHeight).toFixed(2) + " m² uses gas convection and radiation only and is included in this bulkhead heat loss."] : []),
+        sources: [solved.cargoSource, solved.outerSource, "Entered compartment air temperature " + tComp + " °C. Compartment length " + (id === "forward" ? env.fwdLength : env.aftLength) + " m was not used to invent an air temperature."].concat((cargoId === "tallow" || palmApo) ? ["Liquid-contact bulkhead area " + liquidBulkArea.toFixed(2) + " m² uses the liquid or mushy-layer path. The ullage strip " + (env.cargoBreadth * areas.ullageHeight).toFixed(2) + " m² uses the gas path and is included in this bulkhead heat loss."] : []),
         trace: (solved.trace || []).concat(ullageAdd && ullageAdd.trace ? ullageAdd.trace : [])
       };
-      if (cargoId === "tallow") {
+      if (cargoId === "tallow" || palmApo) {
         finishSurface(row, null);
         if (solved.phaseNote) row.phase = solved.phaseNote;
         addSurface(row);
@@ -1954,8 +2278,17 @@
     warnings.push("The cargo tank interior has no members, so no cargo-side fin effect was applied. Ordinary members in the wing tanks and double bottom were not given a separate fin multiplier. A shape factor and a fin model were not both added for the same contribution.");
     warnings.push("Painted-steel emissivity default 0.90 is from the BS 5422:2009 table reproduced by Rockwool: steel, black painted, 0.90. The same table gives paint, other colours 0.90, paint white 0.85, and paint black 0.95.");
     const stopped = surfaces.filter(function (row) { return row.status === "stopped"; });
-    const provisional = cargoId === "tallow" && surfaces.some(function (row) { return row.status === "calculated"; });
+    const provisional = (cargoId === "tallow" || palmApo) && surfaces.some(function (row) { return row.status === "calculated"; });
     if (!allOk) warnings.push("Some surfaces stopped, so a verified tank total is not given.");
+    if (palmApo) {
+      warnings.push("Ordinary crude palm oil uses the APO dataset. Lee red palm oil stays separate and was not mixed into this curve.");
+      warnings.push("The 50 °C keeping-hot calculation is a ready-for-discharge cargo scenario. Codex CXC 36-1987 printed p. 10 Table 1: palm oil carriage 32–40 °C and loading/discharge 50–55 °C. A separate model is required for 32–40 °C semi-solid bulk cargo.");
+      warnings.push("APO reference interface " + tInterface + " °C is the printed Table 3 melting-range end. Temperatures below 38.67 °C are not treated automatically as 100% solid. Zaliha et al. 2018 RBD palm oil completely melted at 43.0 °C; that 43 °C value is a separate refined-oil reference and is not combined with APO, palm olein, or palm stearin.");
+      warnings.push(palmMushyNote());
+      warnings.push("The solidified region is treated as a stationary conduction-weighted mushy layer. Real formation and thickness depend on voyage time, cooling rate and motion. This is a physical reference calculation, not a ship-verified result.");
+      warnings.push("Port and starboard ullage, the deck gas path, and bulkhead ullage strips stay on the gas path. An ullage plate temperature does not start a palm-oil solidification check.");
+      if (Math.abs(tCargo - 50) < 1e-9) warnings.push("Ready-for-discharge cargo scenario at 50 °C.");
+    }
     if (cargoId === "tallow") {
       warnings.push("Tallow method: Cavalcanti 2008 O-SB density Table 37 and dynamic viscosity Table 16, linear density and ln(mu) versus 1/T(K). Newtonian approximation is a reference pre-calculation only from 50 to 80 °C. Specific heat is CHRIS 0.478, not O-SB. Liquid conductivity is ASHRAE melted beef fat 0.190 W/(m·K) at 35 °C, not O-SB. Sensitivity viscosity is the Smanalieva cow visceral fat relation from printed p. 29. The two viscosities are not exact upper and lower bounds for all tallow types.");
       warnings.push("Reference interface scenario " + tInterface + " °C. Cavalcanti observed O-SB solid at 40 °C and liquid at 50 °C. Those observations are not a precise crystallization temperature. Sensitivity scenarios are 40 °C and 50 °C. For bulk 55 °C and interface 45 °C, the liquid film temperature is 50 °C, which the Cavalcanti data covers. For the 40 °C scenario, the film temperature 47.5 °C is outside that data and was not extended. Physical validation needs the real cargo solid-fat fraction or a DSC cooling curve.");
@@ -1984,6 +2317,8 @@
       verifiedOsb: false,
       missing: [],
       tallowInterfaceC: cargoId === "tallow" ? tInterface : null,
+      palmInterfaceC: palmApo ? tInterface : null,
+      palmReadyForDischarge: palmApo && Math.abs(tCargo - 50) < 1e-9,
       tallowSolidLambda: cargoId === "tallow" ? TALLOW_SOLID_LAMBDA : null,
       tallowSolidLambdaOsb: cargoId === "tallow" ? false : null,
       tallowAktayLambda: cargoId === "tallow" ? TALLOW_AKTAY_LAMBDA : null,
@@ -2297,7 +2632,7 @@
         row.sensitivityVoyageKw = voyage.sensitivity ? voyage.sensitivity.totalKw : null;
       }
       if (cargo.id === "palm-oil") {
-        row.latentNote = "Latent heat was not included. MPOB TT No. 375 Table 1 still reports solid fat for the palm-oil SRM at 35 °C and 40 °C, and a sourced latent heat was not applied.";
+        row.latentNote = "Latent heat was not included. Carriage " + carriage + " °C is inside the Codex 32–40 °C semi-solid bulk range. The liquid path was not run for that carriage range. MPOB TT No. 375 Table 1 still reports solid fat for the palm-oil SRM at 35 °C and 40 °C. A sourced latent heat was not applied.";
       }
       if (!voyageAvailable) {
         row.reason = "Unavailable. Voyage heat loss at the carriage temperature could not be calculated. " + row.voyageReason;
