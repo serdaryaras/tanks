@@ -22,6 +22,8 @@
     molassesType: "",
     brix: "",
     palmProduct: "",
+    palmBottomModel: "okafor",
+    palmDeckRadiation: "conservative",
     rho: "",
     beta: "",
     viscosityCs: "",

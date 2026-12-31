@@ -593,6 +593,30 @@
     return tB >= tA ? sum : -sum;
   }
 
+  // ASHRAE Handbook—Refrigeration (SI), 2018, Chapter 19, printed p. 19.1, Table 1.
+  // Choi and Okos (1986) fat-component conductivity. T in °C, k in W/(m·K).
+  // Range printed on the table: −40 ≤ t ≤ 150 °C.
+  // This is a food-fat correlation, not a palm-oil sample measurement and not an Okafor extrapolation.
+  const CHOI_OKOS_FAT_T_MIN = -40;
+  const CHOI_OKOS_FAT_T_MAX = 150;
+
+  function choiOkosFatK(t) {
+    if (!(t >= CHOI_OKOS_FAT_T_MIN && t <= CHOI_OKOS_FAT_T_MAX)) return null;
+    return 0.18071 - 2.7604e-4 * t - 1.7749e-7 * t * t;
+  }
+
+  function choiOkosFatIntegral(tA, tB) {
+    const lo = Math.min(tA, tB);
+    const hi = Math.max(tA, tB);
+    if (lo < CHOI_OKOS_FAT_T_MIN || hi > CHOI_OKOS_FAT_T_MAX) return null;
+    if (!(hi > lo)) return 0;
+    function antiderivative(t) {
+      return 0.18071 * t - 0.5 * 2.7604e-4 * t * t - (1.7749e-7 / 3) * t * t * t;
+    }
+    const sum = antiderivative(hi) - antiderivative(lo);
+    return tB >= tA ? sum : -sum;
+  }
+
   function apoPropertiesAt(tC, extra) {
     const rho = apoDensity(tC);
     const beta = apoBeta(tC);
@@ -928,6 +952,10 @@
     RBD_PALM_MELTED_C: RBD_PALM_MELTED_C,
     RBD_PALM_CRYSTAL_ONSET_C: RBD_PALM_CRYSTAL_ONSET_C,
     PALM_MUSHY_LAMBDA: PALM_MUSHY_LAMBDA,
+    choiOkosFatK: choiOkosFatK,
+    choiOkosFatIntegral: choiOkosFatIntegral,
+    CHOI_OKOS_FAT_T_MIN: CHOI_OKOS_FAT_T_MIN,
+    CHOI_OKOS_FAT_T_MAX: CHOI_OKOS_FAT_T_MAX,
     LEE_RED_PALM_OIL: TABLES["palm-oil"]
   };
 })(typeof window !== "undefined" ? window : globalThis);

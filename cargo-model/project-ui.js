@@ -88,7 +88,11 @@
       const brix = numberOrNaN(heat.brix);
       if (brix > 0) overrides.brix = brix;
     }
-    if (heat.cargoId === "palm-oil") overrides.palmProduct = heat.palmProduct;
+    if (heat.cargoId === "palm-oil") {
+      overrides.palmProduct = heat.palmProduct;
+      overrides.palmBottomModel = heat.palmBottomModel;
+      overrides.palmDeckRadiation = heat.palmDeckRadiation;
+    }
     const areas = Number.isFinite(fill) ? HeatLossEngine.areasFromModel(model, Number.isFinite(draft) ? draft : 0, fill) : null;
     const result = HeatLossEngine.calculate({
       model: model,
@@ -157,6 +161,8 @@
       ["Molasses type", heat.molassesType || "—"],
       ["Brix", heat.brix || "—"],
       ["Palm product", heat.palmProduct || "—"],
+      ["Palm bottom conductivity", heat.palmBottomModel || "—"],
+      ["Palm deck radiation", heat.palmDeckRadiation || "—"],
       ["Density override (kg/m³)", heat.rho || "empty"],
       ["Thermal expansion override (1/K)", heat.beta || "empty"],
       ["Viscosity override (cS)", heat.viscosityCs || "empty"],
