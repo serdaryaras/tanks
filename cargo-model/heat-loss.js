@@ -666,8 +666,14 @@
 
   function palmBottomModelOf(overrides) {
     const chosen = overrides && overrides.palmBottomModel;
-    if (chosen === "ashrae-fat" || chosen === "okafor") return chosen;
-    return "okafor";
+    if (chosen === "ashrae-fat" || chosen === "okafor" || chosen === "auto") return chosen;
+    return "auto";
+  }
+
+  function palmBottomMethodLabel(method) {
+    if (method === "ashrae-fat") return "ASHRAE general fat model";
+    if (method === "okafor") return "Okafor palm-oil conductivity, 25–75 °C";
+    return "Automatic: Okafor if the mushy layer stays at or above 25 °C, otherwise ASHRAE general fat model";
   }
 
   function palmDeckRadiationOf(overrides) {
@@ -681,7 +687,7 @@
   }
 
   function palmAshraeNote() {
-    return "ASHRAE fat-property model. Mushy-layer conductivity uses the Choi–Okos fat-component correlation printed in the 2018 ASHRAE Handbook—Refrigeration (SI), Chapter 19, Table 1, printed p. 19.1: k = 1.8071×10^−1 − 2.7604×10^−4 t − 1.7749×10^−7 t^2, t in °C, k in W/(m·K), printed range −40 ≤ t ≤ 150 °C. This is not an Okafor extrapolation and not a palm-oil sample measurement. No direct palm-oil conductivity measurement at the cold bottom wall was used. The Okafor 25–75 °C path remains a separate option.";
+    return "ASHRAE general fat model. Mushy-layer conductivity uses the Choi–Okos fat-component correlation printed in the 2018 ASHRAE Handbook—Refrigeration (SI), Chapter 19, Table 1, printed p. 19.1: k = 0.18071 − 2.7604×10^−4 T − 1.7749×10^−7 T², T in °C, k in W/(m·K), printed range −40 ≤ T ≤ 150 °C. The same handbook example on printed p. 19.11 uses 2.7604×10^−3 and prints kf = 0.2908 W/(m·K) at −40 °C. Phinney 2017 states that the 10^−3 fat group coefficient is an error and that the coefficient should be 10^−4. The calculation keeps Table 1. This is not an Okafor extrapolation and not a palm-oil sample measurement. The result is a sourced general fat-model result, not a palm-oil experimental verification. The Okafor 25–75 °C path remains a separate option.";
   }
 
   function palmBandFraction(tC) {
@@ -1503,22 +1509,24 @@
       };
     }
 
-    function palmConductivityNote() {
-      return palmBottomModelOf(overrides) === "ashrae-fat" ? palmAshraeNote() : palmMushyNote();
+    let palmBottomMethodUsed = null;
+
+    function palmConductivityNote(method) {
+      return method === "ashrae-fat" ? palmAshraeNote() : palmMushyNote();
     }
 
-    function palmMushyThickness(Tw, tInterface, q) {
+    function palmMushyThickness(Tw, tInterface, q, method) {
       if (!(q > 0)) return { ok: false, reason: "Mushy-layer heat flux was not positive." };
-      if (palmBottomModelOf(overrides) === "ashrae-fat") {
+      if (method === "ashrae-fat") {
         if (Tw < Cargoes.CHOI_OKOS_FAT_T_MIN || Tw > Cargoes.CHOI_OKOS_FAT_T_MAX || tInterface < Cargoes.CHOI_OKOS_FAT_T_MIN || tInterface > Cargoes.CHOI_OKOS_FAT_T_MAX) {
-          return { ok: false, reason: "ASHRAE fat-property model stopped. Mushy-layer temperatures Tw " + Tw.toFixed(2) + " °C and Ti " + Number(tInterface).toFixed(2) + " °C are outside the printed Choi–Okos range −40 to 150 °C. The correlation was not extended." };
+          return { ok: false, reason: "ASHRAE general fat model stopped. Mushy-layer temperatures Tw " + Tw.toFixed(2) + " °C and Ti " + Number(tInterface).toFixed(2) + " °C are outside the printed Choi–Okos range −40 to 150 °C. The correlation was not extended." };
         }
         const ashraeIntegral = Cargoes.choiOkosFatIntegral(Tw, tInterface);
         if (!(ashraeIntegral > 0)) return { ok: false, reason: "The ASHRAE fat-property conductivity integral could not be formed from Tw to Ti." };
         return { ok: true, deltaM: ashraeIntegral / q, integral: ashraeIntegral, model: "ashrae-fat" };
       }
       if (Tw < Cargoes.PALM_MUSHY_LAMBDA[0].t) {
-        return { ok: false, reason: "Inner wall " + Tw.toFixed(2) + " °C is below 25 °C. Okafor palm-oil conductivity is verified only from 25 to 75 °C. Below 25 °C there is no verified data. This surface is Unavailable. The ASHRAE fat-property model is a separate option and was not applied on this Okafor path." };
+        return { ok: false, belowOkaforRange: true, reason: "Inner wall " + Tw.toFixed(2) + " °C is below 25 °C. Okafor palm-oil conductivity is verified only from 25 to 75 °C. Below 25 °C there is no verified data. The Okafor correlation was not extrapolated." + (palmBottomModelOf(overrides) === "okafor" ? " The Okafor-only path was selected, so the ASHRAE general fat model was not applied." : "") };
       }
       if (Tw > 75 || tInterface > 75 || tInterface < 25) {
         return { ok: false, reason: "Mushy-layer temperatures Tw " + Tw.toFixed(2) + " °C and Ti " + Number(tInterface).toFixed(2) + " °C are outside the verified Okafor conductivity range 25–75 °C." };
@@ -1570,7 +1578,7 @@
         path = wallForRequiredFlux(spec, q);
         if (!path || !path.ok) return path;
         Tw = path.tInner;
-        const thick = palmMushyThickness(Tw, tInterface, q);
+        const thick = palmMushyThickness(Tw, tInterface, q, palmBottomModelOf(overrides) === "ashrae-fat" ? "ashrae-fat" : "okafor");
         if (!thick.ok) return thick;
         delta = thick.deltaM;
         integral = thick.integral;
@@ -1613,13 +1621,13 @@
         outerSource: path.outer && path.outer.source,
         gapNote: path.gap ? path.gap.note : "single wall",
         raCargo: film.ra,
-        phaseNote: "Stationary mushy-layer reference solution. Interface " + tInterface + " °C is the APO printed Table 3 melting-range end, not a statement that the cargo is 100% solid below that temperature. q = hL × (Tb − Ti). Tw = Te + q × Rext = " + Tw.toFixed(2) + " °C. δ = [∫ λeff(T) dT from Tw to Ti] / q = " + (delta * 1000).toFixed(2) + " mm. Layer thickness comes from the heat balance. SFC percent was not converted into thickness. " + palmConductivityNote() + " This is a physical reference calculation, not a ship-verified result. Real formation and thickness depend on voyage time, cooling rate and motion.",
+        phaseNote: "Stationary mushy-layer reference solution. Interface " + tInterface + " °C is the APO printed Table 3 melting-range end, not a statement that the cargo is 100% solid below that temperature. q = hL × (Tb − Ti). Tw = Te + q × Rext = " + Tw.toFixed(2) + " °C. δ = [∫ λeff(T) dT from Tw to Ti] / q = " + (delta * 1000).toFixed(2) + " mm. Layer thickness comes from the heat balance. SFC percent was not converted into thickness. " + palmConductivityNote(palmBottomModelOf(overrides) === "ashrae-fat" ? "ashrae-fat" : "okafor") + " This is a physical reference calculation, not a ship-verified result. Real formation and thickness depend on voyage time, cooling rate and motion.",
         trace: [
           traceFrom(film, "Liquid film to the interface"),
           {
             role: "Mushy-layer heat balance",
             formula: "q = hL × (Tb − Ti); Tw = Te + q × Rext; δ = [∫ λeff(T) dT from Tw to Ti] / q; Q = q × A",
-            source: "Steady liquid-to-interface convection and conduction through the mushy layer and the outer resistance. " + palmConductivityNote(),
+            source: "Steady liquid-to-interface convection and conduction through the mushy layer and the outer resistance. " + palmConductivityNote(palmBottomModelOf(overrides) === "ashrae-fat" ? "ashrae-fat" : "okafor"),
             page: "Almeida et al. 2021 printed Table 3; Okafor et al. preprint Figure 9 and printed p. 19",
             propsText: "Tb " + tCargo + " °C, Ti " + tInterface + " °C, Te " + spec.tCold + " °C, hL " + hL.toPrecision(4) + " W/m2K, Rext " + path.Rext.toPrecision(4) + " m2K/W, ∫λ dT " + integral.toPrecision(4) + " W/m, δ " + (delta * 1000).toFixed(2) + " mm.",
             h: hL
@@ -1631,6 +1639,18 @@
     }
 
     function solvePalmBottom(spec, tInterface, lambdaLiquid) {
+      const selected = palmBottomModelOf(overrides);
+      if (selected === "ashrae-fat") return solvePalmBottomWith(spec, tInterface, lambdaLiquid, "ashrae-fat", false);
+      if (selected === "okafor") return solvePalmBottomWith(spec, tInterface, lambdaLiquid, "okafor", false);
+      const okafor = solvePalmBottomWith(spec, tInterface, lambdaLiquid, "okafor", false);
+      if (okafor && okafor.ok) return okafor;
+      if (okafor && okafor.belowOkaforRange) {
+        return solvePalmBottomWith(spec, tInterface, lambdaLiquid, "ashrae-fat", true);
+      }
+      return okafor;
+    }
+
+    function solvePalmBottomWith(spec, tInterface, lambdaLiquid, method, autoFallback) {
       const D = stagnantM;
       const atColdCheck = outerPathFromInner(0.5 * (tInterface + spec.tCold), spec);
       if (!atColdCheck || !atColdCheck.ok) return atColdCheck;
@@ -1649,7 +1669,7 @@
           const qLiquid = lambdaLiquid * (tCargo - tInterface) / (D - mid);
           const trialPath = wallForRequiredFlux(spec, qLiquid);
           if (!trialPath || !trialPath.ok) return trialPath;
-          const thick = palmMushyThickness(trialPath.tInner, tInterface, qLiquid);
+          const thick = palmMushyThickness(trialPath.tInner, tInterface, qLiquid, method);
           if (!thick.ok) return thick;
           matched = { delta: mid, q: qLiquid, path: trialPath, thick: thick };
           if (thick.deltaM > mid) lo = mid;
@@ -1692,12 +1712,13 @@
         cargoSource: "Bottom stagnant layer. Liquid part and mushy part are solved together. q = (Tb − Ti) / [(D − δ)/λliquid] = [∫ λeff(T) dT from Tw to Ti] / δ. D is the stagnant-layer thickness from the coil placement, TNO 86 M printed p. 9. δ is an output.",
         outerSource: path.outer && path.outer.source,
         gapNote: path.gap ? path.gap.note : "double bottom",
-        phaseNote: "Bottom stationary mushy-layer reference solution at APO interface " + tInterface + " °C. δ = " + (delta * 1000).toFixed(2) + " mm, D = " + (D * 1000).toFixed(1) + " mm. Liquid and mushy parts were solved together inside the stagnant layer. SFC percent was not converted into thickness. " + palmConductivityNote() + " Liquid conductivity is the stored palm-oil figure 0.1649 W/(m·K), not an APO measurement. This is a physical reference calculation, not a ship-verified result.",
+        bottomMethod: method,
+        phaseNote: "Bottom method used: " + palmBottomMethodLabel(method) + ". " + (autoFallback ? "The default path left Okafor because the mushy-layer temperature fell below 25 °C. Wall temperature, layer thickness and heat flux were recalculated together with the ASHRAE general fat model on the whole mushy layer. The previous Okafor trial wall was not held fixed. " : "") + (palmBottomModelOf(overrides) === "okafor" ? "The Okafor-only path was selected. " : "") + "Bottom stationary mushy-layer reference solution at APO interface " + tInterface + " °C. δ = " + (delta * 1000).toFixed(2) + " mm, D = " + (D * 1000).toFixed(1) + " mm. Liquid and mushy parts were solved together inside the stagnant layer. SFC percent was not converted into thickness. " + palmConductivityNote(method) + " Liquid conductivity is the stored palm-oil figure 0.1649 W/(m·K), not an APO measurement. The Hoffmann 2016 palm-oil conductivity table was not reopened, so that stored value was not replaced. This is a physical reference calculation, not a ship-verified result and not a palm-oil experimental verification.",
         trace: [
           {
             role: "Bottom liquid and mushy balance",
             formula: "q = (Tb − Ti) / [(D − δ)/λliquid]; q = [∫ λeff(T) dT from Tw to Ti] / δ; Tw = Te + q × Rext",
-            source: "Stagnant liquid layer and mushy layer in series. " + palmConductivityNote(),
+            source: "Stagnant liquid layer and mushy layer in series. " + palmConductivityNote(method),
             page: "TNO 86 M printed p. 9; Almeida et al. 2021 printed Table 3; Okafor et al. preprint Figure 9",
             propsText: "Tb " + tCargo + " °C, Ti " + tInterface + " °C, Te " + spec.tCold + " °C, D " + (D * 1000).toFixed(1) + " mm, δ " + (delta * 1000).toFixed(2) + " mm, λliquid " + lambdaLiquid + " W/mK, ∫λ dT " + integral.toPrecision(4) + " W/m, Rext " + Rext.toPrecision(4) + " m2K/W.",
             h: q / Math.max(tCargo - Tw, 1e-9)
@@ -2129,7 +2150,8 @@
         addSurface({ id: "bottom", label: "Bottom", area: areas.bottom.area, qKw: null, status: "stopped", reason: (solved && solved.reason ? solved.reason : "could not be solved") + (phase && phase.sfcUntabulated ? " " + phase.finding : "") });
         allOk = false;
       } else {
-        const row = { id: "bottom", label: "Bottom", area: areas.bottom.area, qKw: solved.qFlux * areas.bottom.area / 1000, U: solved.U, status: "calculated", tInner: solved.tInner, tOuter: solved.tOuter, sources: [solved.cargoSource, solved.outerSource, solved.gapNote], trace: solved.trace, solidLayer: !!solved.solidLayer, deltaM: solved.deltaM, interfaceC: solved.interfaceC };
+        const row = { id: "bottom", label: "Bottom", area: areas.bottom.area, qKw: solved.qFlux * areas.bottom.area / 1000, U: solved.U, status: "calculated", tInner: solved.tInner, tOuter: solved.tOuter, sources: [solved.cargoSource, solved.outerSource, solved.gapNote], trace: solved.trace, solidLayer: !!solved.solidLayer, deltaM: solved.deltaM, interfaceC: solved.interfaceC, bottomMethod: solved.bottomMethod || null, bottomMethodLabel: solved.bottomMethod ? palmBottomMethodLabel(solved.bottomMethod) : null };
+        if (palmApo && solved.bottomMethod) palmBottomMethodUsed = solved.bottomMethod;
         if (cargoId === "tallow" || palmApo) {
           finishSurface(row, null);
           if (solved.phaseNote) row.phase = solved.phaseNote;
@@ -2353,10 +2375,9 @@
       warnings.push("Ordinary crude palm oil uses the APO dataset. Lee red palm oil stays separate and was not mixed into this curve.");
       warnings.push("The 50 °C keeping-hot calculation is a ready-for-discharge cargo scenario. Codex CXC 36-1987 printed p. 10 Table 1: palm oil carriage 32–40 °C and loading/discharge 50–55 °C. A separate model is required for 32–40 °C semi-solid bulk cargo.");
       warnings.push("APO reference interface " + tInterface + " °C is the printed Table 3 melting-range end. Temperatures below 38.67 °C are not treated automatically as 100% solid. Zaliha et al. 2018 RBD palm oil completely melted at 43.0 °C; that 43 °C value is a separate refined-oil reference and is not combined with APO, palm olein, or palm stearin.");
-      warnings.push(palmBottomModelOf(overrides) === "ashrae-fat" ? palmAshraeNote() : palmMushyNote());
-      warnings.push(palmBottomModelOf(overrides) === "ashrae-fat"
-        ? "Bottom conductivity option: ASHRAE fat-property model."
-        : "Bottom conductivity option: Okafor palm-oil conductivity, 25–75 °C.");
+      warnings.push(palmBottomMethodUsed === "ashrae-fat" || palmBottomModelOf(overrides) === "ashrae-fat" ? palmAshraeNote() : palmMushyNote());
+      warnings.push("Bottom selection: " + palmBottomMethodLabel(palmBottomModelOf(overrides)) + ". Bottom method used: " + (palmBottomMethodUsed ? palmBottomMethodLabel(palmBottomMethodUsed) : "not calculated") + ".");
+      if (palmBottomModelOf(overrides) === "okafor") warnings.push("The Okafor-only path was selected. It is not presented as the ASHRAE general fat model.");
       warnings.push(palmDeckRadiationOf(overrides) === "spectral"
         ? palmSpectralUnavailable(tCargo)
         : "Deck radiation option: conservative radiation. εcargo = 1 is a physical radiation upper bound, not a palm-oil measurement. Deck paint keeps its own emissivity. Crude-oil 0.95 was not copied. The measured band 600–4100 cm^−1 covers " + (palmBandFraction(tCargo) * 100).toFixed(2) + "% of blackbody emission at " + Number(tCargo).toFixed(2) + " °C. A real total emissivity needs the missing long-wave optical data or a direct total-emissivity measurement.");
@@ -2395,7 +2416,9 @@
       palmInterfaceC: palmApo ? tInterface : null,
       palmReadyForDischarge: palmApo && Math.abs(tCargo - 50) < 1e-9,
       palmBottomModel: palmApo ? palmBottomModelOf(overrides) : null,
-      palmBottomModelLabel: palmApo ? (palmBottomModelOf(overrides) === "ashrae-fat" ? "ASHRAE fat-property model" : "Okafor palm-oil conductivity, 25–75 °C") : null,
+      palmBottomSelectionLabel: palmApo ? palmBottomMethodLabel(palmBottomModelOf(overrides)) : null,
+      palmBottomMethodUsed: palmApo ? palmBottomMethodUsed : null,
+      palmBottomModelLabel: palmApo ? (palmBottomMethodUsed ? palmBottomMethodLabel(palmBottomMethodUsed) : palmBottomMethodLabel(palmBottomModelOf(overrides))) : null,
       palmDeckRadiation: palmApo ? palmDeckRadiationOf(overrides) : null,
       palmDeckRadiationLabel: palmApo ? (palmDeckRadiationOf(overrides) === "spectral" ? "Spectral model" : "Conservative radiation, εcargo = 1") : null,
       palmBandFraction: palmApo ? palmBandFraction(tCargo) : null,
@@ -2768,8 +2791,42 @@
     };
   }
 
+  function palmAshraeBottomReference(lambdaLiquid) {
+    const lam = lambdaLiquid > 0 ? lambdaLiquid : 0.1649;
+    const D = 0.040;
+    const Tb = 50;
+    const Ti = 40;
+    const Te = 10;
+    const Rext = 0.040;
+    let lo = 1e-6;
+    let hi = D - 1e-6;
+    let delta = 0.5 * (lo + hi);
+    let q = 0;
+    let Tw = Ti;
+    for (let i = 0; i < 80; i += 1) {
+      delta = 0.5 * (lo + hi);
+      q = lam * (Tb - Ti) / (D - delta);
+      Tw = Te + q * Rext;
+      const integral = Cargoes.choiOkosFatIntegral(Tw, Ti);
+      const thick = integral / q;
+      if (thick > delta) lo = delta;
+      else hi = delta;
+    }
+    delta = 0.5 * (lo + hi);
+    q = lam * (Tb - Ti) / (D - delta);
+    Tw = Te + q * Rext;
+    return {
+      qFlux: q,
+      tInner: Tw,
+      deltaM: delta,
+      lambdaLiquid: lam,
+      note: "Software verification example, not a ship result. Liquid conductivity " + lam + " W/(m·K). Mushy region uses the 2018 ASHRAE Table 1 fat correlation."
+    };
+  }
+
   root.HeatLossEngine = {
     calculate: calculate,
+    palmAshraeBottomReference: palmAshraeBottomReference,
     compare: compare,
     heatUp: heatUp,
     areasFromModel: areasFromModel,

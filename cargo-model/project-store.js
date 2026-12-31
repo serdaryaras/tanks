@@ -22,7 +22,7 @@
     molassesType: "",
     brix: "",
     palmProduct: "",
-    palmBottomModel: "okafor",
+    palmBottomModel: "auto",
     palmDeckRadiation: "conservative",
     rho: "",
     beta: "",

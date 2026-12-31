@@ -78,7 +78,7 @@ assert(html.indexOf('id="windSpeed"') >= 0, "wind speed must be an input");
 assert(html.indexOf("not ship-plus-wind relative speed") >= 0, "wind speed must be labelled as wind speed");
 assert(html.indexOf('id="molassesType"') >= 0 && html.indexOf('id="brix"') >= 0, "molasses type and Brix must be inputs");
 assert(html.indexOf('id="palmProduct"') >= 0, "palm product must be an input");
-assert(html.indexOf('id="palmBottomModel"') >= 0 && html.indexOf("ASHRAE fat-property model") >= 0, "palm bottom conductivity must offer the ASHRAE fat-property model");
+assert(html.indexOf('id="palmBottomModel"') >= 0 && html.indexOf("ASHRAE general fat model") >= 0 && html.indexOf('value="auto"') >= 0 && html.indexOf("Okafor only") >= 0, "palm bottom conductivity must offer automatic selection, Okafor only, and the ASHRAE general fat model");
 assert(html.indexOf('id="palmDeckRadiation"') >= 0 && html.indexOf("Conservative radiation") >= 0 && html.indexOf("Spectral model") >= 0, "palm deck radiation must offer the spectral and conservative options");
 assert(html.indexOf('id="boilerCapacityKw"') >= 0 && html.indexOf('id="sparePowerKw"') >= 0, "boiler capacity and spare power must be inputs");
 assert(html.indexOf("Carriage and unloading temperatures") >= 0 && html.indexOf("Heat-up from carriage to unloading") >= 0, "the heat-loss page must show temperature sources and the heat-up table");
@@ -383,14 +383,25 @@ const palmSide = palmOil.surfaces.find(function (row) { return row.id === "port-
 assert(palmSide && palmSide.status === "calculated" && palmSide.qKw > 0, "the palm air-side surface must calculate on the 50 °C ready-for-discharge case");
 assert(palmSide.tInner > 38.67 && palmSide.solidLayer === false, "when the single-phase palm wall stays above the APO interface, the mushy thickness is not positive");
 const palmBottom = palmOil.surfaces.find(function (row) { return row.id === "bottom"; });
-assert(palmBottom && palmBottom.status === "stopped" && String(palmBottom.reason).indexOf("below 25") >= 0, "the palm bottom must stop when the inner wall is below the verified conductivity range");
-assert(palmOil.totalKw == null, "palm oil must not invent a tank total while the bottom or deck is Unavailable");
-assert(Number.isFinite(palmOil.partialKw) && palmOil.partialKw > 0, "palm oil must still report the calculated-surface sum");
+assert(palmBottom && palmBottom.status === "calculated" && palmBottom.qKw > 0, "the default palm bottom must calculate when the mushy-layer temperature falls below 25 °C");
+assert(palmBottom.tInner < 25 && palmBottom.deltaM > 0, "the default palm bottom must recalculate a wall below 25 °C and a positive mushy thickness");
+assert(palmBottom.bottomMethod === "ashrae-fat" && String(palmBottom.phase).indexOf("ASHRAE general fat model") >= 0, "the default palm bottom must show the ASHRAE general fat model");
+assert(String(palmBottom.phase).indexOf("not a palm-oil experimental verification") >= 0, "the default palm bottom must not be presented as a palm-oil experimental verification");
+assert(palmOil.complete === true && palmOil.totalKw > 0, "the default 50 °C palm case must give a tank total when the bottom uses the ASHRAE general fat model and the deck uses conservative radiation");
+assert(palmOil.palmBottomMethodUsed === "ashrae-fat" && palmOil.palmBottomModelLabel === "ASHRAE general fat model", "the default palm result must show that the bottom used the ASHRAE general fat model");
+const palmOkaforOnly = context.HeatLossEngine.calculate({
+  model: model, draft: 4.5, tAir: 15, tSea: 10, tFwd: 15, tAft: 15, windSpeed: 5, shipSpeed: 1.5,
+  cargoId: "palm-oil", tCargo: 50, fill: 0.98, emissivity: 0.9, salinity: 35, lambdaSteel: 52, coilDistanceMm: 200,
+  overrides: { palmProduct: "palm-oil", palmBottomModel: "okafor", palmDeckRadiation: "conservative" }
+});
+const palmOkaforBottom = palmOkaforOnly.surfaces.find(function (row) { return row.id === "bottom"; });
+assert(palmOkaforBottom && palmOkaforBottom.status === "stopped" && String(palmOkaforBottom.reason).indexOf("Okafor-only path was selected") >= 0, "an explicitly selected Okafor-only path must stay separate and say it was selected");
+assert(palmOkaforOnly.totalKw == null, "the Okafor-only path must not invent a tank total while the bottom is Unavailable");
 const palmDeckDefault = palmOil.surfaces.find(function (row) { return row.id === "deck"; });
 assert(palmDeckDefault && palmDeckDefault.status === "calculated" && palmDeckDefault.qKw > 0, "the default palm deck must calculate with the conservative radiation upper bound");
 assert(palmDeckDefault.epsCargo === 1 && palmDeckDefault.radiativeUpperBound === true, "the default palm deck must use εcargo = 1 and must not copy crude-oil 0.95");
 assert(String(palmDeckDefault.phase + palmOil.warnings.join(" ")).indexOf("0.95") >= 0, "the palm deck result must say crude-oil 0.95 was not copied");
-assert(palmOil.palmBottomModelLabel === "Okafor palm-oil conductivity, 25–75 °C", "the default palm bottom label must stay the Okafor path");
+assert(palmOil.palmBottomSelectionLabel.indexOf("Automatic") >= 0, "the default palm selection must stay the automatic path");
 assert(palmOil.palmDeckRadiationLabel === "Conservative radiation, εcargo = 1", "the default palm deck label must be the conservative radiation option");
 const palmAshrae = context.HeatLossEngine.calculate({
   model: model, draft: 4.5, tAir: 15, tSea: 10, tFwd: 15, tAft: 15, windSpeed: 5, shipSpeed: 1.5,
@@ -401,11 +412,15 @@ const palmAshraeBottom = palmAshrae.surfaces.find(function (row) { return row.id
 const palmAshraeDeck = palmAshrae.surfaces.find(function (row) { return row.id === "deck"; });
 assert(palmAshraeBottom && palmAshraeBottom.status === "calculated" && palmAshraeBottom.qKw > 0, "the ASHRAE fat-property bottom must calculate on the 50 °C case");
 assert(palmAshraeBottom.tInner < 25 && palmAshraeBottom.deltaM > 0, "the ASHRAE bottom must keep a wall below 25 °C and a positive mushy thickness");
-assert(String(palmAshraeBottom.phase).indexOf("ASHRAE fat-property model") >= 0, "the ASHRAE bottom result must be labelled as the ASHRAE fat-property model");
+assert(String(palmAshraeBottom.phase).indexOf("ASHRAE general fat model") >= 0, "the ASHRAE bottom result must be labelled as the ASHRAE general fat model");
 assert(String(palmAshraeBottom.phase).indexOf("not a palm-oil sample measurement") >= 0, "the ASHRAE bottom result must not be presented as a measured palm-oil result");
 assert(palmAshraeDeck && palmAshraeDeck.status === "calculated", "the ASHRAE case with conservative deck radiation must calculate the deck");
 assert(palmAshrae.complete === true && palmAshrae.totalKw > 0, "the ASHRAE bottom with conservative deck radiation must give a tank total");
-assert(palmAshrae.palmBottomModelLabel === "ASHRAE fat-property model", "the ASHRAE case must show the ASHRAE fat-property label");
+assert(palmAshrae.palmBottomModelLabel === "ASHRAE general fat model", "the ASHRAE case must show the ASHRAE general fat model label");
+const palmReference = context.HeatLossEngine.palmAshraeBottomReference(0.1649);
+assert(Math.abs(palmReference.qFlux - 145.69) < 0.02, "the ASHRAE reference case with stored liquid conductivity 0.1649 must give about 145.69 W/m2");
+assert(Math.abs(palmReference.tInner - 15.827) < 0.002, "the ASHRAE reference case with stored liquid conductivity 0.1649 must give about 15.827 °C");
+assert(Math.abs(palmReference.deltaM * 1000 - 28.68) < 0.02, "the ASHRAE reference case with stored liquid conductivity 0.1649 must give about 28.68 mm");
 const palmSpectral = context.HeatLossEngine.calculate({
   model: model, draft: 4.5, tAir: 15, tSea: 10, tFwd: 15, tAft: 15, windSpeed: 5, shipSpeed: 1.5,
   cargoId: "palm-oil", tCargo: 50, fill: 0.98, emissivity: 0.9, salinity: 35, lambdaSteel: 52, coilDistanceMm: 200,
@@ -559,7 +574,9 @@ validCrude.surfaces.forEach(function (row) {
   console.log("valid", row.id, row.status, row.qKw, row.reason ? String(row.reason).slice(0, 180) : "");
 });
 console.log("glycerol side", glycerolSide.qKw);
-console.log("palm 50 complete", palmOil.complete, "totalKw", palmOil.totalKw, "partialKw", palmOil.partialKw, "reason", palmOil.reason);
+console.log("palm 50 complete", palmOil.complete, "totalKw", palmOil.totalKw, "partialKw", palmOil.partialKw, "bottom", palmBottom.tInner, palmBottom.deltaM, palmBottom.qKw, palmOil.palmBottomModelLabel, "reason", palmOil.reason);
+console.log("palm reference", palmReference.qFlux, palmReference.tInner, palmReference.deltaM * 1000, palmReference.lambdaLiquid);
+console.log("palm okafor only", palmOkaforBottom && palmOkaforBottom.status, palmOkaforBottom && palmOkaforBottom.reason);
 console.log("palm ashrae complete", palmAshrae.complete, "totalKw", palmAshrae.totalKw, "bottom", palmAshraeBottom && palmAshraeBottom.tInner, palmAshraeBottom && palmAshraeBottom.deltaM, palmAshraeBottom && palmAshraeBottom.qKw, "deck", palmAshraeDeck && palmAshraeDeck.qKw, palmAshrae.palmBottomModelLabel, palmAshrae.palmDeckRadiationLabel);
 console.log("palm spectral deck", palmSpectralDeck && palmSpectralDeck.status, palmSpectralDeck && palmSpectralDeck.reason);
 console.log("band fraction", palmAshrae.palmBandFraction);

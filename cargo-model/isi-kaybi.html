@@ -103,8 +103,9 @@
             </label>
             <label id="palmBottomModelWrap" class="hidden">Palm bottom conductivity
               <select id="palmBottomModel">
-                <option value="okafor">Okafor palm-oil conductivity, 25–75 °C</option>
-                <option value="ashrae-fat">ASHRAE fat-property model</option>
+                <option value="auto">Automatic: Okafor if the mushy layer stays at or above 25 °C, otherwise ASHRAE general fat model</option>
+                <option value="okafor">Okafor only, 25–75 °C</option>
+                <option value="ashrae-fat">ASHRAE general fat model</option>
               </select>
             </label>
             <label id="palmDeckRadiationWrap" class="hidden">Palm deck radiation
