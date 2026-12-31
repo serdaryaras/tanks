@@ -7,7 +7,11 @@
   const CARGOS = [
     { id: "tallow", label: "Tallow", unloading: 55, voyage: 45 },
     { id: "palm-oil", label: "Palm oil", unloading: 50, voyage: 35 },
-    { id: "fatty-acids", label: "Fatty acids", unloading: 40, voyage: 35 },
+    { id: "tofa", label: "TOFA, Tall Oil Fatty Acids", unloading: null, voyage: null },
+    { id: "pfad", label: "PFAD, Palm Fatty Acid Distillate", unloading: null, voyage: null },
+    { id: "oleic-acid", label: "Oleic acid", unloading: null, voyage: null },
+    { id: "palmitic-acid", label: "Palmitic acid", unloading: null, voyage: null },
+    { id: "stearic-acid", label: "Stearic acid", unloading: null, voyage: null },
     { id: "glycerol", label: "Glycerol", unloading: 40, voyage: 25 },
     { id: "diethanolamine", label: "Diethanolamine", unloading: 40, voyage: 35 },
     { id: "propylene-glycol", label: "Propylene glycol", unloading: 35, voyage: 30 },
@@ -21,7 +25,6 @@
   const TABLE_I_VISCOSITY_CS = {
     tallow: 45,
     "palm-oil": 35,
-    "fatty-acids": 70,
     glycerol: 220,
     diethanolamine: 140,
     "propylene-glycol": 24,
@@ -33,7 +36,6 @@
   const LAMBDA_SI = {
     tallow: { value: 0.190, t: 35, source: "HeatlossTNO / ASHRAE 2006 Table 5, melted beef fat" },
     "palm-oil": { value: 0.1649, t: 40, source: "HeatlossTNO / Hoffmann et al. 2016" },
-    "fatty-acids": { value: 0.150, t: 50, source: "HeatlossTNO / NIST, representative decanoic acid" },
     glycerol: { value: 0.285, t: 25, source: "HeatlossTNO / NIST" },
     diethanolamine: { value: 0.2172, t: 40, source: "HeatlossTNO / Shokouhi et al. 2013" },
     "propylene-glycol": { value: 0.200, t: 25, source: "HeatlossTNO / NIST" },
@@ -45,7 +47,6 @@
   const CP_KCAL = {
     tallow: 0.478,
     "palm-oil": 0.480,
-    "fatty-acids": (2.013 + (40 - 25) / 25 * (2.155 - 2.013)) / 4.1868,
     glycerol: 2.49 / 4.1868,
     diethanolamine: 0.599 + 0.8 * (0.604 - 0.599),
     "propylene-glycol": 0.610 + 0.5 * (0.618 - 0.610),
@@ -175,9 +176,37 @@
       thickness: null,
       solidLambda: null
     },
-    "fatty-acids": {
-      kind: "solid fat",
-      finding: "The HeatlossTNO cargo is an unspecified fatty-acid blend. Pour point, melting range, and solid conductivity of that blend were not found. FOSFA Heating Recommendations effective 1 July 2025 list separate acid oils and distillates, including coconut acid oil, fish acid oil, palm acid oil, and palm fatty acid distillate, each with its own voyage and discharge range. Those named products were not substituted for the unspecified blend. Captainslog Cargo Information Scheme sheets for fish-oil fatty acid and soya fatty acid likewise name a different cargo. Oleic acid or PFAD was not substituted.",
+    tofa: {
+      kind: "fatty-acid mixture",
+      finding: "TOFA is the Forchem Oyj, Finland tall-oil fatty-acid sample in Aguilera et al., Ind. Eng. Chem. Res. 2020, 59, 10397–10406. The opened article states 93.5% free fatty acids, 1.55% free resin acids, and the rest unsaponifiables. The opened text does not print a melting range, pour point, solid conductivity, or a phase-change model for this sample. The earlier unspecified fatty-acid carriage 35 °C and unloading 40 °C were not copied onto TOFA.",
+      solidBelow: null,
+      thickness: null,
+      solidLambda: null
+    },
+    pfad: {
+      kind: "fatty-acid distillate",
+      finding: "PFAD is calculated only from the one sample in Oo et al., ACS Omega 2022, 7, 14666–14677. The opened article states that this PFAD was a solid wax at 30 °C and changed to liquid at 43 °C. That observation is not a phase-change model, and solid conductivity was not printed. Numbers from other PFAD samples were not combined with this sample. The earlier unspecified fatty-acid carriage 35 °C and unloading 40 °C were not copied onto PFAD.",
+      solidBelow: null,
+      thickness: null,
+      solidLambda: null
+    },
+    "oleic-acid": {
+      kind: "pure fatty acid",
+      finding: "Oleic acid is the 99.9% Merck sample in Cedeño González et al., Grasas y Aceites 50(5) (1999). The liquid density and viscosity correlations are not a phase-change model. A solid conductivity and a layer model for this sample were not printed in the opened tables. Oleic acid is not used as an unspecified fatty-acid mixture.",
+      solidBelow: null,
+      thickness: null,
+      solidLambda: null
+    },
+    "palmitic-acid": {
+      kind: "pure fatty acid",
+      finding: "Palmitic acid is the 99.3% Merck sample in Cedeño González et al., Grasas y Aceites 50(5) (1999). The liquid correlations apply only inside the printed ranges. A phase-change model and solid conductivity for this sample were not printed. Palmitic acid is not used as an unspecified fatty-acid mixture.",
+      solidBelow: null,
+      thickness: null,
+      solidLambda: null
+    },
+    "stearic-acid": {
+      kind: "pure fatty acid",
+      finding: "Stearic acid is the 97% Merck sample in Cedeño González et al., Grasas y Aceites 50(5) (1999). The liquid correlations apply only inside the printed Table V and Table XII ranges. A phase-change model and solid conductivity for this sample were not printed. Stearic acid is not used as an unspecified fatty-acid mixture.",
       solidBelow: null,
       thickness: null,
       solidLambda: null
@@ -457,16 +486,109 @@
     };
   }
 
+  const NAMED_FATTY_IDS = ["tofa", "pfad", "oleic-acid", "palmitic-acid", "stearic-acid"];
+
+  // Aguilera et al. 2020, opened Table 1. Density g/mL stored as kg/m3. Viscosity cP stored as Pa·s.
+  // The two printed temperatures are 25 °C and 50 °C. The model is not extended outside that interval.
+  const TOFA_RHO_25 = 910.4;
+  const TOFA_RHO_50 = 891.0;
+  const TOFA_MU_25 = 0.0338;
+  const TOFA_MU_50 = 0.0203;
+  const TOFA_SLOPE = (TOFA_RHO_25 - TOFA_RHO_50) / 25;
+
+  function tofaInRange(tC) {
+    return Number.isFinite(tC) && tC >= 25 && tC <= 50;
+  }
+
+  function tofaDensity(tC) {
+    if (!tofaInRange(tC)) return null;
+    return TOFA_RHO_25 - TOFA_SLOPE * (tC - 25);
+  }
+
+  function tofaBeta(tC) {
+    const rho = tofaDensity(tC);
+    if (!(rho > 0)) return null;
+    return TOFA_SLOPE / rho;
+  }
+
+  function tofaMu(tC) {
+    if (!tofaInRange(tC)) return null;
+    const w = (1 / (tC + 273.15) - 1 / 298.15) / (1 / 323.15 - 1 / 298.15);
+    return Math.exp(Math.log(TOFA_MU_25) + w * Math.log(TOFA_MU_50 / TOFA_MU_25));
+  }
+
+  // Cedeño González et al. 1999. Table V density g/cm3, converted to kg/m3. Table XII viscosity cP, which is mPa·s.
+  // Oleic cubic coefficient is the printed -7.887×10^-6, not a rounded quotation.
+  const PURE_ACID = {
+    "oleic-acid": { rho0: 907.1, tMin: 25, tMax: 100, densityMin: 20, viscosityMin: 25 },
+    "palmitic-acid": { rho0: 904.7, tMin: 65, tMax: 100, densityMin: 65, viscosityMin: 65 },
+    "stearic-acid": { rho0: 904.2, tMin: 75, tMax: 100, densityMin: 75, viscosityMin: 75 }
+  };
+
+  function pureAcidDensity(id, tC) {
+    const spec = PURE_ACID[id];
+    if (!spec || !Number.isFinite(tC) || tC < spec.densityMin || tC > spec.tMax) return null;
+    return spec.rho0 - 0.7 * tC;
+  }
+
+  function pureAcidBeta(id, tC) {
+    const rho = pureAcidDensity(id, tC);
+    if (!(rho > 0)) return null;
+    return 0.7 / rho;
+  }
+
+  function pureAcidMuMPas(id, tC) {
+    const spec = PURE_ACID[id];
+    if (!spec || !Number.isFinite(tC) || tC < spec.viscosityMin || tC > spec.tMax) return null;
+    if (id === "oleic-acid") return -7.887e-6 * tC * tC * tC + 0.0202 * tC * tC - 1.8258 * tC + 63.16;
+    if (id === "palmitic-acid") return 17922 * Math.pow(tC, -1.83);
+    if (id === "stearic-acid") return 18.5201 - 0.1357 * tC;
+    return null;
+  }
+
+  function namedFattyMissing(id, tC) {
+    const missing = [];
+    if (id === "tofa") {
+      if (Number.isFinite(tC) && !tofaInRange(tC)) {
+        missing.push("TOFA density and viscosity outside 25–50 °C; the two-point Forchem model is not extended");
+      }
+      missing.push("specific heat of this TOFA sample");
+      missing.push("thermal conductivity of this TOFA sample");
+      missing.push("phase-change model of this TOFA sample");
+      return missing;
+    }
+    if (id === "pfad") {
+      missing.push("density versus temperature of this PFAD sample");
+      missing.push("thermal expansion of this PFAD sample");
+      missing.push("viscosity versus temperature of this PFAD sample");
+      if (Number.isFinite(tC) && tC !== 50) {
+        missing.push("density of this PFAD sample at " + tC + " °C");
+        missing.push("viscosity of this PFAD sample at " + tC + " °C");
+      }
+      missing.push("specific heat of this PFAD sample");
+      missing.push("thermal conductivity of this PFAD sample");
+      missing.push("phase-change model of this PFAD sample");
+      return missing;
+    }
+    const spec = PURE_ACID[id];
+    if (spec) {
+      const label = id === "oleic-acid" ? "oleic acid" : id === "palmitic-acid" ? "palmitic acid" : "stearic acid";
+      if (Number.isFinite(tC) && (tC < spec.tMin || tC > spec.tMax)) {
+        missing.push("liquid density and viscosity of " + label + " outside " + spec.tMin + "–" + spec.tMax + " °C; the correlation is not extended and a phase model is required");
+      }
+      missing.push("specific heat of this " + label + " sample");
+      missing.push("thermal conductivity of this " + label + " sample");
+      missing.push("phase-change model of this " + label + " sample");
+    }
+    return missing;
+  }
+
   function blockedMissing(id) {
     if (id === "tallow") {
       return [];
     }
-    if (id === "fatty-acids") {
-      return [
-        "density of the unspecified fatty-acid blend",
-        "thermal expansion of the unspecified fatty-acid blend",
-        "viscosity versus temperature of the unspecified fatty-acid blend"
-      ];
+    if (NAMED_FATTY_IDS.indexOf(id) >= 0) {
+      return namedFattyMissing(id, null);
     }
     if (id === "creosote") {
       return [
@@ -711,6 +833,9 @@
         ];
       }
     }
+    if (NAMED_FATTY_IDS.indexOf(id) >= 0) {
+      return namedFattyMissing(id, extra.temperatureC);
+    }
     const missing = blockedMissing(id).slice();
     const mineral = !!MINERAL[id];
     const tabulated = !!TABLES[id] || id === "tallow";
@@ -741,6 +866,10 @@
     }
     if (id === "palm-oil" && palmProductOf(extra) && palmProductOf(extra).id === "palm-oil" && !(extra.rho > 0 && extra.beta > 0 && extra.viscosityCs > 0)) {
       return apoPropertiesAt(tC, extra);
+    }
+    if (NAMED_FATTY_IDS.indexOf(id) >= 0) {
+      const missing = namedFattyMissing(id, tC);
+      return { ok: false, missing: missing, reason: missing.join("; ") };
     }
     if (MINERAL[id] && !(extra.rho > 0 && extra.beta > 0 && extra.viscosityCs > 0)) {
       const p = mineralAt(id, tC);
@@ -836,12 +965,40 @@
       internet: "Codex CXC 36-1987, printed p. 10, Table 1, Palm oil: storage and bulk shipments 32–40 °C, loading and discharge 50–55 °C. FOSFA Heating Recommendations, effective 1 July 2025, page A-8, Palm Oil: voyage 32–40 °C, discharge 50–55 °C. Captainslog Cargo Information Scheme, Palm oil, update 07/29/97: voyage 50–60 °C, discharge 50–60 °C. The page carriage value 35 °C is inside the Codex and FOSFA voyage range and outside the Captainslog voyage range. The page unloading value 50 °C is the Codex, FOSFA, and Captainslog discharge minimum.",
       tno: TNO_TABLE_I_MISSING + " HeatlossTNO records the same page values for palm oil; that record was not treated as an opened Table I."
     },
-    "fatty-acids": {
-      usedCarriage: 35,
-      usedUnloading: 40,
-      usedWhy: "The calculation keeps the current page values, carriage 35 °C and unloading 40 °C. No opened source identifies one fatty-acid cargo with these temperatures, so the values were not replaced.",
-      internet: "FOSFA Heating Recommendations, effective 1 July 2025, page A-8, does not give one unspecified fatty-acid row. Named rows include Fish Acid Oil voyage 20–25 °C discharge 35–40 °C, Palm Acid Oil voyage 45–50 °C discharge 55–72 °C, and Palm Fatty Acid Distillate voyage 45–50 °C discharge 55–72 °C. Captainslog Fishoil fatty acid, July 1997: voyage and discharge 75–85 °C. Captainslog Soya fatty acid-US, 07/30/97: voyage 50–55 °C, discharge max. Those named cargoes were not substituted.",
-      tno: TNO_TABLE_I_MISSING + " HeatlossTNO records carriage 35 °C and unloading 40 °C for fatty acids; that record was not treated as an opened Table I."
+    tofa: {
+      usedCarriage: null,
+      usedUnloading: null,
+      usedWhy: "No opened source gave a carriage or unloading temperature for this Forchem TOFA sample. The earlier unspecified fatty-acid values, carriage 35 °C and unloading 40 °C, were not copied onto TOFA.",
+      internet: "FOSFA Heating Recommendations, revised and effective 1 July 2025, page A-8, was opened. It has no Tall Oil Fatty Acids or TOFA row. Aguilera et al. 2020 gives density and viscosity of the Forchem sample and does not give a carriage or unloading temperature.",
+      tno: TNO_TABLE_I_MISSING + " The earlier HeatlossTNO fatty-acid record was not applied to TOFA."
+    },
+    pfad: {
+      usedCarriage: null,
+      usedUnloading: null,
+      usedWhy: "FOSFA prints voyage and discharge ranges, not one carriage temperature and one unloading temperature. No single calculation temperature was chosen from those ranges. The earlier unspecified fatty-acid values, carriage 35 °C and unloading 40 °C, were not copied onto PFAD.",
+      internet: "FOSFA Heating Recommendations, revised and effective 1 July 2025, opened PDF page 3, table page A-8, Palm Fatty Acid Distillate: voyage 45–50 °C, discharge 55–72 °C. Oo et al., ACS Omega 2022, opened: this PFAD sample was solid wax at 30 °C and liquid at 43 °C. Those phase observations are not carriage or unloading temperatures.",
+      tno: TNO_TABLE_I_MISSING + " The earlier HeatlossTNO fatty-acid record was not applied to PFAD."
+    },
+    "oleic-acid": {
+      usedCarriage: null,
+      usedUnloading: null,
+      usedWhy: "No opened source gave a carriage or unloading temperature for oleic acid. The earlier unspecified fatty-acid values, carriage 35 °C and unloading 40 °C, were not copied onto oleic acid.",
+      internet: "FOSFA Heating Recommendations, revised and effective 1 July 2025, page A-8, was opened. It has no oleic-acid row. Palm Oil – High Oleic is a different cargo and was not used. Cedeño González et al. 1999 gives density and viscosity and does not give a carriage or unloading temperature.",
+      tno: TNO_TABLE_I_MISSING + " The earlier HeatlossTNO fatty-acid record was not applied to oleic acid."
+    },
+    "palmitic-acid": {
+      usedCarriage: null,
+      usedUnloading: null,
+      usedWhy: "No opened source gave a carriage or unloading temperature for palmitic acid. The earlier unspecified fatty-acid values, carriage 35 °C and unloading 40 °C, were not copied onto palmitic acid.",
+      internet: "FOSFA Heating Recommendations, revised and effective 1 July 2025, page A-8, was opened. It has no palmitic-acid row. Cedeño González et al. 1999 gives density and viscosity and does not give a carriage or unloading temperature.",
+      tno: TNO_TABLE_I_MISSING + " The earlier HeatlossTNO fatty-acid record was not applied to palmitic acid."
+    },
+    "stearic-acid": {
+      usedCarriage: null,
+      usedUnloading: null,
+      usedWhy: "No opened source gave a carriage or unloading temperature for stearic acid. The earlier unspecified fatty-acid values, carriage 35 °C and unloading 40 °C, were not copied onto stearic acid.",
+      internet: "FOSFA Heating Recommendations, revised and effective 1 July 2025, page A-8, was opened. It has no stearic-acid row. Palm Kernel Stearin and Palm Stearin are different cargoes and were not used. Cedeño González et al. 1999 gives density and viscosity and does not give a carriage or unloading temperature.",
+      tno: TNO_TABLE_I_MISSING + " The earlier HeatlossTNO fatty-acid record was not applied to stearic acid."
     },
     glycerol: {
       usedCarriage: 25,
@@ -904,7 +1061,11 @@
   const CP_SOURCE = {
     tallow: { kcal: 0.478, source: "NOAA CHRIS TLO, June 1999, section 9.21: liquid heat capacity 0.478 Btu/lb-°F from 190 to 260 °F. This is not an O-SB measurement. The stored specific heat 0.478 kcal/kg°C is that CHRIS figure. The printed range does not cover 50–80 °C." },
     "palm-oil": { kcal: 0.480, source: "The stored palm-oil specific heat is 0.480 kcal/kg°C, already in the cargo data. MPOB Palm Oil Engineering Bulletin 106 datasheet gives crude palm oil 0.483 kcal/kg°C at 45 °C and 0.486 at 50 °C. That MPOB table was not substituted for the stored value." },
-    "fatty-acids": { kcal: CP_KCAL["fatty-acids"], source: "The stored fatty-acid specific heat is the HeatlossTNO interpolation already in the cargo data. The blend stays unspecified, so this specific heat is not used to invent a heat-up mass." },
+    tofa: { kcal: null, source: "No opened source gave a specific heat for this Forchem TOFA sample. The earlier unspecified fatty-acid specific heat was not copied onto TOFA." },
+    pfad: { kcal: null, source: "No opened source gave a specific heat for this PFAD sample. The earlier unspecified fatty-acid specific heat was not copied onto PFAD." },
+    "oleic-acid": { kcal: null, source: "No opened source gave a specific heat for this oleic-acid sample. The earlier unspecified fatty-acid specific heat was not copied onto oleic acid." },
+    "palmitic-acid": { kcal: null, source: "No opened source gave a specific heat for this palmitic-acid sample. The earlier unspecified fatty-acid specific heat was not copied onto palmitic acid." },
+    "stearic-acid": { kcal: null, source: "No opened source gave a specific heat for this stearic-acid sample. The earlier unspecified fatty-acid specific heat was not copied onto stearic acid." },
     glycerol: { kcal: CP_KCAL.glycerol, source: "The stored glycerol specific heat is 2.49 kJ/kg°C divided by 4.1868, already in the cargo data as the HeatlossTNO value." },
     diethanolamine: { kcal: CP_KCAL.diethanolamine, source: "The stored diethanolamine specific heat is the HeatlossTNO interpolation already in the cargo data." },
     "propylene-glycol": { kcal: CP_KCAL["propylene-glycol"], source: "The stored propylene-glycol specific heat is the HeatlossTNO interpolation already in the cargo data." },
@@ -956,6 +1117,12 @@
     choiOkosFatIntegral: choiOkosFatIntegral,
     CHOI_OKOS_FAT_T_MIN: CHOI_OKOS_FAT_T_MIN,
     CHOI_OKOS_FAT_T_MAX: CHOI_OKOS_FAT_T_MAX,
-    LEE_RED_PALM_OIL: TABLES["palm-oil"]
+    LEE_RED_PALM_OIL: TABLES["palm-oil"],
+    tofaDensity: tofaDensity,
+    tofaBeta: tofaBeta,
+    tofaMu: tofaMu,
+    pureAcidDensity: pureAcidDensity,
+    pureAcidBeta: pureAcidBeta,
+    pureAcidMuMPas: pureAcidMuMPas
   };
 })(typeof window !== "undefined" ? window : globalThis);

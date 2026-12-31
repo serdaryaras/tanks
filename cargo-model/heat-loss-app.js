@@ -56,7 +56,14 @@
 
   function applyHeatLoss(heat) {
     const saved = heat || CargoProjectStore.defaultHeatLoss();
-    cargoSelect.value = saved.cargoId || "crude-oil";
+    const savedCargoId = saved.cargoId || "crude-oil";
+    if (savedCargoId && !HeatLossCargoes.cargoById(savedCargoId) && !cargoSelect.querySelector('option[value="' + savedCargoId + '"]')) {
+      const retired = document.createElement("option");
+      retired.value = savedCargoId;
+      retired.textContent = savedCargoId === "fatty-acids" ? "Fatty acids (no longer listed)" : savedCargoId;
+      cargoSelect.appendChild(retired);
+    }
+    cargoSelect.value = savedCargoId;
     HEAT_IDS.forEach(function (id) {
       if (saved[id] == null) return;
       document.getElementById(id).value = saved[id];
@@ -163,7 +170,7 @@
     const cargo = HeatLossCargoes.cargoById(cargoSelect.value);
     const field = document.getElementById("tCargo");
     if (cargo && (field.value === "" || field.dataset.auto === "1")) {
-      field.value = cargo.voyage;
+      field.value = Number.isFinite(cargo.voyage) ? cargo.voyage : "";
       field.dataset.auto = "1";
     }
     const molasses = cargoSelect.value === "molasses";
@@ -368,7 +375,7 @@
     const head = "<thead><tr><th>Cargo</th><th>Carriage used (°C)</th><th>Unloading used (°C)</th><th>Why these values are used</th><th>Internet sources</th><th>TNO 174 M Table I</th></tr></thead>";
     const body = "<tbody>" + HeatLossCargoes.CARGOS.map(function (cargo) {
       const row = HeatLossCargoes.temperatureOf(cargo.id);
-      return "<tr><th>" + cargo.label + "</th><td>" + fmt(row.usedCarriage, 0) + "</td><td>" + fmt(row.usedUnloading, 0) + "</td><td>" + row.usedWhy + "</td><td>" + row.internet + "</td><td>" + row.tno + "</td></tr>";
+      return "<tr><th>" + cargo.label + "</th><td>" + (Number.isFinite(row.usedCarriage) ? fmt(row.usedCarriage, 0) : "Unavailable") + "</td><td>" + (Number.isFinite(row.usedUnloading) ? fmt(row.usedUnloading, 0) : "Unavailable") + "</td><td>" + row.usedWhy + "</td><td>" + row.internet + "</td><td>" + row.tno + "</td></tr>";
     }).join("") + "</tbody>";
     table.innerHTML = head + body;
   }
@@ -398,7 +405,7 @@
       let time = "Unavailable";
       if (row.heatUpAvailable && row.hours != null) time = fmtFixed(row.hours, 2) + " h. " + (row.reason || "");
       else if (row.reason) time = row.reason;
-      return "<tr><th>" + row.label + "</th><td>" + fmt(row.carriage, 0) + "</td><td>" + fmt(row.unloading, 0) + "</td><td>" + voyage + "</td><td>" + spare + "</td><td>" + mass + "</td><td>" + cp + "</td><td>" + time + " " + row.latentNote + "</td></tr>";
+      return "<tr><th>" + row.label + "</th><td>" + (Number.isFinite(row.carriage) ? fmt(row.carriage, 0) : "Unavailable") + "</td><td>" + (Number.isFinite(row.unloading) ? fmt(row.unloading, 0) : "Unavailable") + "</td><td>" + voyage + "</td><td>" + spare + "</td><td>" + mass + "</td><td>" + cp + "</td><td>" + time + " " + row.latentNote + "</td></tr>";
     }).join("") + "</tbody>";
     table.innerHTML = head + body;
   }

@@ -106,11 +106,34 @@ zero.surfaces.forEach(function (row) {
 });
 
 const ids = context.HeatLossCargoes.CARGOS.map(function (item) { return item.id; });
-assert(ids.length === 11, "eleven cargoes must be listed");
-["tallow", "palm-oil", "fatty-acids", "glycerol", "diethanolamine", "propylene-glycol", "creosote", "molasses", "sodium-hydroxide", "crude-oil", "hfo"].forEach(function (id) {
+assert(ids.length === 15, "fifteen cargoes must be listed");
+assert(ids.indexOf("fatty-acids") < 0, "the unnamed fatty-acids cargo must not be listed");
+["tallow", "palm-oil", "tofa", "pfad", "oleic-acid", "palmitic-acid", "stearic-acid", "glycerol", "diethanolamine", "propylene-glycol", "creosote", "molasses", "sodium-hydroxide", "crude-oil", "hfo"].forEach(function (id) {
   assert(ids.indexOf(id) >= 0, id + " must be listed");
   assert(context.HeatLossCargoes.phaseOf(id), id + " must have a phase finding");
 });
+assert(context.HeatLossCargoes.cargoById("tofa").label === "TOFA, Tall Oil Fatty Acids", "TOFA label");
+assert(context.HeatLossCargoes.cargoById("pfad").label === "PFAD, Palm Fatty Acid Distillate", "PFAD label");
+assert(Math.abs(context.HeatLossCargoes.tofaDensity(40) - 898.76) < 1e-9, "TOFA density at 40 °C from the opened Table 1");
+assert(Math.abs(context.HeatLossCargoes.tofaMu(40) - 0.02465) < 5e-6, "TOFA viscosity at 40 °C from the opened Table 1");
+assert(Math.abs(context.HeatLossCargoes.tofaBeta(40) - 0.0008634) < 5e-8, "TOFA expansion at 40 °C from the opened Table 1");
+assert(context.HeatLossCargoes.tofaDensity(60) == null && context.HeatLossCargoes.tofaMu(51) == null, "the TOFA model must not extend above 50 °C");
+assert(Math.abs(context.HeatLossCargoes.pureAcidMuMPas("oleic-acid", 25) - (-7.887e-6 * 15625 + 0.0202 * 625 - 1.8258 * 25 + 63.16)) < 1e-12, "oleic viscosity must use the printed Table XII coefficient");
+assert(Math.abs(context.HeatLossCargoes.pureAcidMuMPas("palmitic-acid", 65) - 17922 * Math.pow(65, -1.83)) < 1e-12, "palmitic viscosity must use the printed exponent -1.83");
+assert(Math.abs(context.HeatLossCargoes.pureAcidDensity("oleic-acid", 25) - (907.1 - 0.7 * 25)) < 1e-9, "oleic density must follow printed Table V");
+["tofa", "pfad", "oleic-acid", "palmitic-acid", "stearic-acid"].forEach(function (id) {
+  const missing = context.HeatLossCargoes.missingFor(id, { temperatureC: id === "pfad" ? 50 : 40 }).join(" ");
+  assert(missing.indexOf("specific heat") >= 0, id + " must name missing specific heat");
+  assert(missing.indexOf("thermal conductivity") >= 0, id + " must name missing thermal conductivity");
+  assert(missing.indexOf("phase-change model") >= 0, id + " must name the missing phase-change model");
+  assert(context.HeatLossCargoes.propertiesAt(id, 40, { rho: 900, beta: 0.0008, viscosityCs: 20 }).ok === false, id + " must stay unavailable even if density overrides are entered");
+  const temps = context.HeatLossCargoes.temperatureOf(id);
+  assert(temps.usedCarriage == null && temps.usedUnloading == null, id + " must not copy the old fatty-acid 35 °C and 40 °C");
+  assert(context.HeatLossCargoes.specificHeatSource(id).kcal == null, id + " must not keep the old fatty-acid specific heat");
+});
+assert(context.HeatLossCargoes.missingFor("pfad", { temperatureC: 50 }).join(" ").indexOf("density versus temperature of this PFAD sample") >= 0, "PFAD must name the missing density series");
+assert(context.HeatLossCargoes.missingFor("tofa", { temperatureC: 60 }).join(" ").indexOf("not extended") >= 0, "TOFA above 50 °C must say the model is not extended");
+assert(context.HeatLossCargoes.missingFor("stearic-acid", { temperatureC: 55 }).join(" ").indexOf("phase model is required") >= 0, "stearic acid below the liquid range must require a phase model");
 
 const tallow = context.HeatLossEngine.calculate({
   model: model,
@@ -473,10 +496,15 @@ const comparison = context.HeatLossEngine.compare({
   brix: NaN,
   customTemperatures: {}
 });
-assert(comparison.rows.length === 11, "the comparison must include all 11 cargoes");
-const unloading = { tallow: 55, "palm-oil": 50, "fatty-acids": 40, glycerol: 40, diethanolamine: 40, "propylene-glycol": 35, creosote: 35, molasses: 40, "sodium-hydroxide": 25, "crude-oil": 55, hfo: 60 };
+assert(comparison.rows.length === 15, "the comparison must include all 15 cargoes");
+const unloading = { tallow: 55, "palm-oil": 50, glycerol: 40, diethanolamine: 40, "propylene-glycol": 35, creosote: 35, molasses: 40, "sodium-hydroxide": 25, "crude-oil": 55, hfo: 60 };
 comparison.rows.forEach(function (row) {
-  assert(row.tCargo === unloading[row.cargoId] && row.custom === false, row.cargoId + " must use its HeatlossTNO unloading temperature");
+  if (unloading[row.cargoId] != null) {
+    assert(row.tCargo === unloading[row.cargoId] && row.custom === false, row.cargoId + " must use its HeatlossTNO unloading temperature");
+  } else {
+    assert(row.tCargo == null && row.custom === false && row.totalAvailable === false, row.cargoId + " must stay unavailable without a sourced unloading temperature");
+    assert(row.reasons.join(" ").indexOf("40") < 0 || row.cargoId === "pfad", row.cargoId + " must not reuse the old fatty-acid unloading temperature");
+  }
   if (!row.totalAvailable) {
     assert(row.totalKw == null, row.cargoId + " must not turn a stopped calculation into a zero total");
   }
@@ -522,7 +550,7 @@ const heatUpEmpty = context.HeatLossEngine.heatUp({
   boilerCapacityKw: NaN,
   sparePowerKw: NaN
 });
-assert(heatUpEmpty.rows.length === 11, "the heat-up table must include all 11 cargoes");
+assert(heatUpEmpty.rows.length === 15, "the heat-up table must include all 15 cargoes");
 assert(heatUpEmpty.note.indexOf("Boiler capacity is required") >= 0, "an empty boiler capacity must not invent a boiler size");
 heatUpEmpty.rows.forEach(function (row) {
   assert(row.hours == null, row.cargoId + " must not receive a heat-up time while boiler capacity is empty");
@@ -549,7 +577,7 @@ const heatUpBoiler = context.HeatLossEngine.heatUp({
   boilerCapacityKw: 2000,
   sparePowerKw: NaN
 });
-assert(heatUpBoiler.rows.length === 11, "the heat-up calculation must still include all 11 cargoes");
+assert(heatUpBoiler.rows.length === 15, "the heat-up calculation must still include all 15 cargoes");
 const tallowHeat = heatUpBoiler.rows.find(function (row) { return row.cargoId === "tallow"; });
 assert(tallowHeat && tallowHeat.heatUpAvailable === false && tallowHeat.hours == null && tallowHeat.hours !== 0, "tallow heat-up must stay unavailable while the carriage temperature is outside the O-SB liquid range");
 assert(String(tallowHeat.voyageReason + tallowHeat.latentNote).indexOf("50") >= 0, "tallow heat-up must name the liquid-range limit");

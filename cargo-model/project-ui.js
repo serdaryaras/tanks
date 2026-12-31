@@ -336,7 +336,7 @@
     const head = "<tr><th>Cargo</th><th>Carriage used (°C)</th><th>Unloading used (°C)</th><th>Why these values are used</th><th>Internet sources</th><th>TNO 174 M Table I</th></tr>";
     const body = HeatLossCargoes.CARGOS.map(function (cargo) {
       const row = HeatLossCargoes.temperatureOf(cargo.id);
-      return "<tr><th>" + escapeHtml(cargo.label) + "</th><td>" + escapeHtml(String(row.usedCarriage)) + "</td><td>" + escapeHtml(String(row.usedUnloading)) + "</td><td>" + escapeHtml(row.usedWhy) + "</td><td>" + escapeHtml(row.internet) + "</td><td>" + escapeHtml(row.tno) + "</td></tr>";
+      return "<tr><th>" + escapeHtml(cargo.label) + "</th><td>" + escapeHtml(Number.isFinite(row.usedCarriage) ? String(row.usedCarriage) : "Unavailable") + "</td><td>" + escapeHtml(Number.isFinite(row.usedUnloading) ? String(row.usedUnloading) : "Unavailable") + "</td><td>" + escapeHtml(row.usedWhy) + "</td><td>" + escapeHtml(row.internet) + "</td><td>" + escapeHtml(row.tno) + "</td></tr>";
     }).join("");
     return "<h2>Carriage and unloading temperatures</h2><p>" + escapeHtml(HeatLossCargoes.TNO_TABLE_I_MISSING) + " The calculation keeps the current page values. Where an internet source disagrees, both values and both citations are shown.</p><table><thead>" + head + "</thead><tbody>" + body + "</tbody></table>";
   }
@@ -381,7 +381,7 @@
       let time = "Unavailable";
       if (row.heatUpAvailable && row.hours != null) time = fmtFixed(row.hours, 2) + " h. " + (row.reason || "");
       else if (row.reason) time = row.reason;
-      return "<tr><th>" + escapeHtml(row.label) + "</th><td>" + escapeHtml(String(row.carriage)) + "</td><td>" + escapeHtml(String(row.unloading)) + "</td><td>" + escapeHtml(voyage) + "</td><td>" + escapeHtml(spare) + "</td><td>" + escapeHtml(mass) + "</td><td>" + escapeHtml(cp) + "</td><td>" + escapeHtml(time + " " + row.latentNote) + "</td></tr>";
+      return "<tr><th>" + escapeHtml(row.label) + "</th><td>" + escapeHtml(Number.isFinite(row.carriage) ? String(row.carriage) : "Unavailable") + "</td><td>" + escapeHtml(Number.isFinite(row.unloading) ? String(row.unloading) : "Unavailable") + "</td><td>" + escapeHtml(voyage) + "</td><td>" + escapeHtml(spare) + "</td><td>" + escapeHtml(mass) + "</td><td>" + escapeHtml(cp) + "</td><td>" + escapeHtml(time + " " + row.latentNote) + "</td></tr>";
     }).join("");
     return "<h2>Heat-up from carriage to unloading</h2><p>" + escapeHtml(result.note) + "</p><table><thead>" + head + "</thead><tbody>" + body + "</tbody></table>";
   }

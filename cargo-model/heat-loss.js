@@ -970,7 +970,7 @@
       };
     }
 
-    const propMissing = cargo ? Cargoes.missingFor(cargoId, overrides) : ["cargo"];
+    const propMissing = cargo ? Cargoes.missingFor(cargoId, Object.assign({}, overrides, { temperatureC: tCargo })) : ["cargo"];
     if (!(emissivity > 0 && emissivity < 1)) missing.push("painted-steel emissivity");
     const blocked = missing.concat(propMissing);
 
