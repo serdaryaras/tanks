@@ -119,13 +119,19 @@
     if (comparison.winners.length && comparison.totalMax != null) {
       bits.push("<p><strong>Highest total heat loss: " + comparison.winners.join(", ") + "</strong></p>");
       bits.push("<p>" + fmtFixed(HeatLossEngine.kcalPerHour(comparison.totalMax), 0) + " kcal/h · " + fmtFixed(comparison.totalMax, 2) + " kW</p>");
+      if (comparison.winners.indexOf("Tallow") >= 0) bits.push("<p>The tallow figure is the reference interface scenario at 45 °C, including the deck radiative upper bound. It is not a verified O-SB result.</p>");
     } else {
       bits.push("<p>No cargo has a total heat loss.</p>");
     }
     const tallowRow = comparison.rows.find(function (row) { return row.cargoId === "tallow"; });
     if (tallowRow) {
-      bits.push("<p><strong>Tallow method.</strong> Cavalcanti 2008, Bertin S.A. refined beef tallow O-SB: density Table 37, linear in temperature; dynamic viscosity Table 16, ln(μ) versus 1/T(K). Newtonian approximation is a reference pre-calculation only from 50 to 80 °C. Specific heat is NOAA CHRIS TLO 0.478 Btu/lb-°F, not an O-SB measurement. Conductivity is 2006 ASHRAE melted beef fat 0.190 W/(m·K) at 35 °C, not an O-SB measurement. Main viscosity at 55 °C is the O-SB interpolation. Sensitivity viscosity uses Smanalieva et al. 2019, printed p. 29, cow visceral fat 15 mPa·s at 70 °C and Ea 30.46 kJ/mol. These two viscosities are not exact upper and lower bounds for all tallow types.</p>");
-      bits.push("<p>Tallow at " + fmt(tallowRow.tCargo, 0) + " °C: main calculated-surface sum " + (Number.isFinite(tallowRow.partialKw) ? fmtFixed(tallowRow.partialKw, 2) + " kW" : "Unavailable") + (tallowRow.totalAvailable ? "; tank total " + fmtFixed(tallowRow.totalKw, 2) + " kW." : "; no verified tank total, because one or more surfaces are Unavailable.") + " Sensitivity calculated-surface sum " + (Number.isFinite(tallowRow.sensitivityPartialKw) ? fmtFixed(tallowRow.sensitivityPartialKw, 2) + " kW" : "Unavailable") + (tallowRow.sensitivityComplete ? "; sensitivity tank total " + fmtFixed(tallowRow.sensitivityKw, 2) + " kW." : ".") + " Calculated tallow surfaces are provisional.</p>");
+      bits.push("<p><strong>Tallow method.</strong> Cavalcanti 2008, Bertin S.A. refined beef tallow O-SB: density Table 37, linear in temperature; dynamic viscosity Table 16, ln(μ) versus 1/T(K). Newtonian approximation is a reference pre-calculation only from 50 to 80 °C. Specific heat is NOAA CHRIS TLO 0.478 Btu/lb-°F, not an O-SB measurement. Liquid conductivity is 2006 ASHRAE melted beef fat 0.190 W/(m·K) at 35 °C, not an O-SB measurement. Solid-layer conductivity is 0.181 W/(m·K) from Umar et al. 2018 Table 2 and Astika et al. 2021 Table 2, not measured on O-SB. Aktay 2025 Table 7, printed p. 41, 0.2014 W/(m·K) is a comparison value only. Main viscosity at 55 °C is the O-SB interpolation. Sensitivity viscosity uses Smanalieva et al. 2019, printed p. 29, cow visceral fat 15 mPa·s at 70 °C and Ea 30.46 kJ/mol. These two viscosities are not exact upper and lower bounds for all tallow types.</p>");
+      bits.push("<p>Tallow reference scenario at " + fmt(tallowRow.tCargo, 0) + " °C, interface " + fmt(tallowRow.referenceInterfaceC || 45, 0) + " °C: calculated-surface sum " + (Number.isFinite(tallowRow.partialKw) ? fmtFixed(tallowRow.partialKw, 2) + " kW" : "Unavailable") + (tallowRow.totalAvailable ? "; reference tank total " + fmtFixed(tallowRow.totalKw, 2) + " kW. This is not a verified O-SB result." : "; no verified tank total, because one or more surfaces are Unavailable.") + " Deck radiative upper bound " + (Number.isFinite(tallowRow.radiativeUpperBoundKw) ? fmtFixed(tallowRow.radiativeUpperBoundKw, 2) + " kW with εcargo = 1" : "Unavailable") + ". Sensitivity calculated-surface sum " + (Number.isFinite(tallowRow.sensitivityPartialKw) ? fmtFixed(tallowRow.sensitivityPartialKw, 2) + " kW" : "Unavailable") + (tallowRow.sensitivityComplete ? "; sensitivity tank total " + fmtFixed(tallowRow.sensitivityKw, 2) + " kW." : ".") + " Calculated tallow surfaces are provisional.</p>");
+      if (tallowRow.interfaceSensitivity) {
+        bits.push("<p>" + tallowRow.interfaceSensitivity.map(function (scenario) {
+          return "Interface " + fmt(scenario.interfaceC, 0) + " °C: " + (Number.isFinite(scenario.partialKw) ? fmtFixed(scenario.partialKw, 2) + " kW calculated-surface sum" : "Unavailable") + ". " + scenario.note;
+        }).join(" ") + "</p>");
+      }
     }
     if (comparison.unavailable.length) {
       bits.push('<p class="warn">Some cargoes have no total. The highest values are based on the available results.</p>');
@@ -142,10 +148,11 @@
       return "<tr><th>" + row.label + '<span class="unit">' + temp + "</span></th>"
         + row.surfaces.map(function (surface, index) {
           const cell = heatCell(surface.available, surface.qKw, comparison.surfaceMax[index]);
-          return row.cargoId === "tallow" && surface.available ? cell.replace("</td>", "<div>Provisional</div></td>") : cell;
+          if (row.cargoId === "tallow" && surface.available && surface.id === "deck") return cell.replace("</td>", "<div>Radiative upper bound</div><div>εcargo = 1</div></td>");
+          return row.cargoId === "tallow" && surface.available ? cell.replace("</td>", "<div>Reference scenario</div><div>Provisional</div></td>") : cell;
         }).join("")
-        + (row.cargoId === "tallow" && !row.totalAvailable && Number.isFinite(row.partialKw)
-          ? '<td><div>Main partial ' + fmtFixed(row.partialKw, 2) + ' kW</div><div>Sensitivity partial ' + (Number.isFinite(row.sensitivityPartialKw) ? fmtFixed(row.sensitivityPartialKw, 2) + " kW" : "Unavailable") + '</div><div>No verified tank total</div><div>Provisional</div></td>'
+        + (row.cargoId === "tallow"
+          ? '<td><div>Reference ' + (Number.isFinite(row.partialKw) ? fmtFixed(row.partialKw, 2) + " kW" : "Unavailable") + '</div><div>Upper-bound deck ' + (Number.isFinite(row.radiativeUpperBoundKw) ? fmtFixed(row.radiativeUpperBoundKw, 2) + " kW" : "Unavailable") + '</div><div>Sensitivity partial ' + (Number.isFinite(row.sensitivityPartialKw) ? fmtFixed(row.sensitivityPartialKw, 2) + " kW" : "Unavailable") + '</div><div>Not a verified O-SB result</div></td>'
           : heatCell(row.totalAvailable, row.totalKw, comparison.totalMax))
         + "</tr>";
     }).join("") + "</tbody>";
@@ -170,7 +177,7 @@
     } else if (palm) {
       note.textContent = "Palm product is required. PORIM Bulletin 3, printed p. 23, Figure 3: slip points palm olein 23.0 °C, palm oil 35.9 °C, palm stearin 51.4 °C. A slip point is not complete melting. The palm-oil slip point is not applied to olein or stearin.";
     } else if (cargoSelect.value === "tallow") {
-      note.textContent = "Tallow uses Cavalcanti 2008 O-SB density and dynamic viscosity from 50 to 80 °C. The program chooses the liquid path or the solid-layer path from the wall temperature. There is no formula picker. Results that use CHRIS specific heat or ASHRAE conductivity are provisional, because those values are not O-SB measurements at the film temperature.";
+      note.textContent = "Tallow uses Cavalcanti 2008 O-SB density and dynamic viscosity from 50 to 80 °C. Ullage surfaces use gas convection and radiation only. A solid fat layer is considered only on liquid-contact plating, bulkheads, and the bottom. The reference interface is 45 °C, with sensitivity scenarios at 40 °C and 50 °C. Deck radiation uses εcargo = 1 as an upper bound, not as a measured tallow emissivity. Results are a reference calculation, not a verified O-SB result.";
     } else {
       note.textContent = "";
     }
@@ -303,11 +310,21 @@
           ? stoppedNotes.join("\n")
           : (result.reason || "Some surfaces stopped. Calculated surfaces are listed with their kW.");
       }
-      if (result.complete) {
+      if (result.complete && result.cargoId === "tallow") {
+        total.textContent = "Tallow reference tank total: " + fmt(result.totalKw, 2) + " kW at interface " + fmt(result.tallowInterfaceC, 0) + " °C. This is not a verified O-SB result.";
+      } else if (result.complete) {
         total.textContent = "Tank total: " + fmt(result.totalKw, 2) + " kW" + (result.provisional ? " (provisional)" : "");
       } else total.textContent = "No verified tank total. The partial sum of calculated surfaces is " + fmt(result.partialKw, 2) + " kW; stopped surfaces are Unavailable and are not included.";
+      if (result.radiativeUpperBound && Number.isFinite(result.radiativeUpperBound.qKw)) {
+        total.textContent += " Deck radiative upper bound " + fmt(result.radiativeUpperBound.qKw, 2) + " kW, εcargo = 1.";
+      }
       if (result.sensitivity) {
         total.textContent += " Sensitivity partial sum " + fmt(result.sensitivity.partialKw, 2) + " kW" + (result.sensitivity.complete ? ", sensitivity tank total " + fmt(result.sensitivity.totalKw, 2) + " kW." : ". ") + (result.sensitivity.note || "");
+      }
+      if (result.interfaceSensitivity) {
+        total.textContent += " " + result.interfaceSensitivity.map(function (scenario) {
+          return "Interface " + fmt(scenario.interfaceC, 0) + " °C calculated-surface sum " + (Number.isFinite(scenario.partialKw) ? fmt(scenario.partialKw, 2) + " kW" : "Unavailable") + ". " + scenario.note;
+        }).join(" ");
       }
       table.innerHTML = "<thead><tr><th>Surface</th><th>Area m²</th><th>kW</th><th>Status</th></tr></thead><tbody>"
         + result.surfaces.map(function (row) {

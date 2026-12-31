@@ -157,13 +157,16 @@
   const PHASE = {
     tallow: {
       kind: "solid fat",
-      finding: "Cavalcanti 2008, O-SB: Table 37 printed p. 60 marks 20, 30 and 40 °C as solid, and Table 16 printed p. 45 states that 50 °C is the minimum temperature at which this beef-tallow fat presented itself as liquid. 50 °C is not a freezing temperature, a titer, or a complete-melt temperature. Goodrum, Geller and Adams, Biomass and Bioenergy 24 (2003), opened ScienceDirect section snippets: Griffin Industries beef fat was heated to 54.4 °C and 71.1 °C, and both temperatures resulted in complete melting; the solid–liquid transition begins around 40–48 °C and the fats are completely liquid at approximately 50 °C. Complete melt, titer, and freezing point are not the same quantity. 54.4 °C is a heating temperature at which complete melting was observed for that Griffin sample, not an O-SB solidification temperature. NOAA CHRIS TLO, June 1999, section 9.4, gives freezing point 35–45 °F = 2–7 °C for generic tallow; that freezing point was not applied to O-SB. No single O-SB solidification temperature was printed. Solid-layer thickness was not sourced. ASHRAE Table 5 also prints beef fat 0.217 W/(m·K) at 2 °C and 0.287 W/(m·K) at −9 °C, 89% fat, Lentz (1961); those rows were not adopted as an O-SB solid-layer conductivity. If a wall is at or below the printed solid observation 40 °C, a solid layer is indicated and the surface stays Unavailable because thickness and solid conductivity were not sourced. If a wall is at or above 50 °C, the liquid path is used and no solid layer is applied. Between 40 and 50 °C the O-SB phase state was not printed.",
+      finding: "Cavalcanti 2008, O-SB: Table 37 printed p. 60 marks 20, 30 and 40 °C as solid, and Table 16 printed p. 45 states that 50 °C is the minimum temperature at which this beef-tallow fat presented itself as liquid. Those observations are not turned into a precise crystallization temperature. The reference interface scenario uses 45 °C, labeled as a reference interface, not as a measured O-SB freezing temperature. Sensitivity scenarios use 40 °C and 50 °C. A solid fat layer is considered only on plating, bulkheads, and bottom areas that touch the liquid. Port and starboard ullage are the gas region above the liquid and are solved with gas convection and radiation only. Solid-layer conductivity used in the reference calculation is 0.181 W/(m·K). Umar et al., AIMS Energy 6(3) (2018), Table 2, printed p. 526, give tallow thermal conductivity 0.181 W/(m·K) by the T-history method; the tallow melting range in that table is 38–41 °C. Astika et al., Dinamika Teknik Mesin 11(1) (2021), Table 2, printed p. 20, give pure beef tallow 0.1810 W/(m·K). Neither value was measured on Cavalcanti O-SB. Nazlım Aktay, Oklahoma State University, May 2025, Table 7, printed p. 41, gives beef fat 0.2014 W/(m·K); that figure is a comparison value only. The opened thesis methods sections 3.2.1 to 3.2.13 do not state the conductivity measurement temperature or phase, and Table 7 footnote ** states only that relative standard deviations are less than 1%. Aktay 0.2014 W/(m·K) is not the calculation conductivity. Physical validation needs the real cargo solid-fat fraction or a DSC cooling curve.",
       solidBelow: null,
       solidBelowName: "no single O-SB solidification temperature was printed",
       solidObservedAtOrBelow: 40,
       liquidPresentedAtOrAbove: 50,
+      referenceInterfaceC: 45,
       thickness: null,
-      solidLambda: null
+      solidLambda: 0.181,
+      solidLambdaOsb: false,
+      aktayComparisonLambda: 0.2014
     },
     "palm-oil": {
       kind: "solid fat",
@@ -748,6 +751,9 @@
     tallowDensity: tallowDensity,
     tallowMuOsB: tallowMuOsB,
     tallowMuSmanalieva: tallowMuSmanalieva,
-    tallowBeta: tallowBeta
+    tallowBeta: tallowBeta,
+    TALLOW_SOLID_LAMBDA: 0.181,
+    TALLOW_AKTAY_LAMBDA: 0.2014,
+    TALLOW_REFERENCE_INTERFACE_C: 45
   };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -408,6 +408,16 @@ assert(tallowRow && Number.isFinite(tallowRow.partialKw) && tallowRow.partialKw 
 assert(tallowRow && Number.isFinite(tallowRow.sensitivityPartialKw) && tallowRow.sensitivityPartialKw > 0, "the tallow comparison must show the sensitivity heat loss");
 assert(tallowRow && Math.abs(tallowRow.partialKw - tallowRow.sensitivityPartialKw) > 0.05, "the sensitivity viscosity must change the tallow heat loss");
 if (!tallowRow.totalAvailable) assert(tallowRow.totalKw == null, "a stopped tallow total must not be given as zero");
+const tallowUllage = tallowUnload.surfaces.find(function (row) { return row.id === "port-ullage-dry" || row.id === "port-ullage-wet"; });
+assert(tallowUllage && tallowUllage.status === "calculated" && tallowUllage.solidLayerPath === false && tallowUllage.gasPath === true, "an ullage surface must not use the solid-layer path");
+assert(String(tallowUllage.reason + tallowUllage.phase).indexOf("solid layer is indicated") < 0, "an ullage plate temperature must not start a tallow solidification check");
+assert(tallowUnload.tallowSolidLambda === 0.181 && tallowUnload.tallowSolidLambdaOsb === false, "solid conductivity 0.181 must be recorded as not O-SB");
+assert(String(tallowUnload.warnings.join(" ")).indexOf("not measured on Cavalcanti O-SB") >= 0 || String(tallowUnload.warnings.join(" ")).indexOf("not O-SB") >= 0, "the result must record that solid conductivity 0.181 is not an O-SB measurement");
+const tallowDeck = tallowUnload.surfaces.find(function (row) { return row.id === "deck"; });
+assert(tallowDeck && tallowDeck.status === "calculated" && tallowDeck.epsCargo === 1 && tallowDeck.radiativeUpperBound === true, "tallow deck radiation must use εcargo = 1 as an upper bound");
+assert(String(tallowDeck.reason).indexOf("upper bound") >= 0 && String(tallowDeck.reason).indexOf("0.95") >= 0, "the tallow deck must state the radiative upper bound and must not copy crude-oil 0.95 as a measured tallow value");
+assert(tallowUnload.interfaceSensitivity && tallowUnload.interfaceSensitivity.length === 2, "tallow must report the 40 °C and 50 °C interface scenarios");
+assert(tallowUnload.interfaceSensitivity[0].outsideCavalcantiData === true, "the 40 °C scenario must be marked because the film temperature is outside the Cavalcanti data");
 assert(comparison.rows.some(function (row) { return row.surfaces.some(function (surface) { return !surface.available; }); }), "a stopped surface must stay unavailable");
 
 const heatUpEmpty = context.HeatLossEngine.heatUp({

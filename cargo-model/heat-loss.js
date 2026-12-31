@@ -631,6 +631,165 @@
     return null;
   }
 
+  const TALLOW_SOLID_LAMBDA = 0.181;
+  const TALLOW_AKTAY_LAMBDA = 0.2014;
+  const TALLOW_REFERENCE_INTERFACE_C = 45;
+  const TALLOW_EPS_CARGO_UPPER = 1;
+
+  function tallowInterfaceC(input) {
+    const entered = num(input && input.tallowInterfaceC, NaN);
+    return Number.isFinite(entered) ? entered : TALLOW_REFERENCE_INTERFACE_C;
+  }
+
+  function tallowFilmC(tBulk, tInterface) {
+    return 0.5 * (tBulk + tInterface);
+  }
+
+  function tallowSolidNote() {
+    return "Solid-layer conductivity 0.181 W/(m·K) is the literature reference value from Umar et al. 2018, Table 2, printed p. 526, and Astika et al. 2021, Table 2, printed p. 20 (0.1810 W/(m·K)). It was not measured on Cavalcanti O-SB. Aktay 2025, Table 7, printed p. 41, beef fat 0.2014 W/(m·K) is a comparison value only, because the opened thesis does not clearly state the measurement temperature and phase. Aktay is not the calculation conductivity.";
+  }
+
+  function solveLinear(matrix, rhs) {
+    const n = rhs.length;
+    const a = matrix.map(function (row, i) { return row.slice().concat([rhs[i]]); });
+    for (let col = 0; col < n; col += 1) {
+      let pivot = col;
+      for (let row = col + 1; row < n; row += 1) {
+        if (Math.abs(a[row][col]) > Math.abs(a[pivot][col])) pivot = row;
+      }
+      if (!(Math.abs(a[pivot][col]) > 1e-14)) return null;
+      if (pivot !== col) {
+        const tmp = a[col];
+        a[col] = a[pivot];
+        a[pivot] = tmp;
+      }
+      const div = a[col][col];
+      for (let j = col; j <= n; j += 1) a[col][j] /= div;
+      for (let row = 0; row < n; row += 1) {
+        if (row === col) continue;
+        const factor = a[row][col];
+        for (let j = col; j <= n; j += 1) a[row][j] -= factor * a[col][j];
+      }
+    }
+    return a.map(function (row) { return row[n]; });
+  }
+
+  function radiosityNetFlux(surfaces, view) {
+    // Howell and Siegel, NASA SP-164 Vol. 2, printed p. 72, Eqs. 3-6 and 3-7.
+    // qo,k - (1 - eps_k) * sum_j F_k-j qo,j = eps_k * sigma * T_k^4
+    const n = surfaces.length;
+    const matrix = [];
+    const rhs = [];
+    for (let k = 0; k < n; k += 1) {
+      const row = [];
+      for (let j = 0; j < n; j += 1) {
+        row.push((k === j ? 1 : 0) - (1 - surfaces[k].eps) * view[k][j]);
+      }
+      matrix.push(row);
+      rhs.push(surfaces[k].eps * SIGMA * Math.pow(kelvin(surfaces[k].tC), 4));
+    }
+    const qo = solveLinear(matrix, rhs);
+    if (!qo) return null;
+    return surfaces.map(function (surface, k) {
+      let incident = 0;
+      for (let j = 0; j < n; j += 1) incident += view[k][j] * qo[j];
+      const qNetLoss = qo[k] - incident;
+      return { qo: qo[k], qNetLoss: qNetLoss, qReceived: -qNetLoss };
+    });
+  }
+
+  function rectanglePoints(kind, L, B, H, nL, nB, nH) {
+    const pts = [];
+    if (kind === "liquid" || kind === "deck") {
+      const z = kind === "liquid" ? 0 : H;
+      const nz = kind === "liquid" ? 1 : -1;
+      for (let i = 0; i < nL; i += 1) {
+        for (let j = 0; j < nB; j += 1) {
+          pts.push({
+            x: (i + 0.5) * L / nL,
+            y: -B / 2 + (j + 0.5) * B / nB,
+            z: z,
+            nx: 0, ny: 0, nz: nz,
+            area: (L / nL) * (B / nB)
+          });
+        }
+      }
+    } else if (kind === "port" || kind === "starboard") {
+      const y = kind === "port" ? -B / 2 : B / 2;
+      const ny = kind === "port" ? 1 : -1;
+      for (let i = 0; i < nL; i += 1) {
+        for (let k = 0; k < nH; k += 1) {
+          pts.push({
+            x: (i + 0.5) * L / nL,
+            y: y,
+            z: (k + 0.5) * H / nH,
+            nx: 0, ny: ny, nz: 0,
+            area: (L / nL) * (H / nH)
+          });
+        }
+      }
+    } else {
+      const x = kind === "aft" ? 0 : L;
+      const nx = kind === "aft" ? 1 : -1;
+      for (let j = 0; j < nB; j += 1) {
+        for (let k = 0; k < nH; k += 1) {
+          pts.push({
+            x: x,
+            y: -B / 2 + (j + 0.5) * B / nB,
+            z: (k + 0.5) * H / nH,
+            nx: nx, ny: 0, nz: 0,
+            area: (B / nB) * (H / nH)
+          });
+        }
+      }
+    }
+    return pts;
+  }
+
+  function viewFactorRectangles(fromPts, toPts) {
+    // NASA SP-164 Vol. 2, chapter 2: the configuration factor is the fraction of diffuse radiation leaving one surface that reaches the other, obtained by integration.
+    let weighted = 0;
+    let area = 0;
+    fromPts.forEach(function (a) {
+      let local = 0;
+      toPts.forEach(function (b) {
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dz = b.z - a.z;
+        const r2 = dx * dx + dy * dy + dz * dz;
+        if (!(r2 > 1e-12)) return;
+        const r = Math.sqrt(r2);
+        const cosA = (a.nx * dx + a.ny * dy + a.nz * dz) / r;
+        const cosB = -(b.nx * dx + b.ny * dy + b.nz * dz) / r;
+        if (cosA > 0 && cosB > 0) local += cosA * cosB * b.area / (Math.PI * r2);
+      });
+      weighted += local * a.area;
+      area += a.area;
+    });
+    return area > 0 ? weighted / area : 0;
+  }
+
+  function ullageViewMatrix(L, B, H) {
+    const kinds = ["liquid", "deck", "port", "starboard", "aft", "forward"];
+    const nL = 10;
+    const nB = 6;
+    const nH = 3;
+    const pts = kinds.map(function (kind) { return rectanglePoints(kind, L, B, H, nL, nB, nH); });
+    const view = kinds.map(function () { return kinds.map(function () { return 0; }); });
+    for (let i = 0; i < kinds.length; i += 1) {
+      let rowSum = 0;
+      for (let j = 0; j < kinds.length; j += 1) {
+        if (i === j) continue;
+        view[i][j] = Math.max(0, viewFactorRectangles(pts[i], pts[j]));
+        rowSum += view[i][j];
+      }
+      if (rowSum > 0) {
+        for (let j = 0; j < kinds.length; j += 1) view[i][j] /= rowSum;
+      }
+    }
+    return { kinds: kinds, view: view };
+  }
+
   function traceFrom(part, role) {
     if (!part) return null;
     return {
@@ -998,6 +1157,430 @@
       };
     }
 
+    function outerPathFromInner(tInner, spec) {
+      let tOuter = 0.5 * (tInner + spec.tCold);
+      let last = null;
+      for (let i = 0; i < 40; i += 1) {
+        const outer = spec.outerH(tOuter);
+        if (!outer.ok) return outer;
+        let hGap = 0;
+        let gapResult = null;
+        if (spec.gap) {
+          const gap = spec.gap(tInner, tOuter);
+          if (!gap.ok) return gap;
+          hGap = gap.h;
+          gapResult = gap;
+        }
+        const rIn = plateR(spec.tIn, lambdaSteel);
+        const rGap = spec.gap ? (hGap > 0 ? 1 / hGap : 1e12) : 0;
+        const rOut = plateR(spec.tOut, lambdaSteel);
+        const rFilm = outer.h > 0 ? 1 / outer.h : 0;
+        const Rext = rIn + rGap + rOut + rFilm;
+        if (!(Rext > 0)) return { ok: false, reason: "Thermal resistance from the inner plate to the outside could not be formed." };
+        const q = (tInner - spec.tCold) / Rext;
+        const tOuterNew = spec.tCold + q * rFilm;
+        last = {
+          ok: true,
+          qFlux: q,
+          Rext: Rext,
+          tOuter: tOuterNew,
+          outer: outer,
+          gap: gapResult,
+          hGap: hGap
+        };
+        if (Math.abs(tOuterNew - tOuter) < 0.02) break;
+        tOuter = 0.5 * (tOuter + tOuterNew);
+      }
+      return last;
+    }
+
+    function wallForRequiredFlux(spec, qTarget) {
+      if (!(qTarget > 0)) {
+        const still = outerPathFromInner(spec.tCold, spec);
+        if (!still || !still.ok) return still;
+        still.tInner = spec.tCold;
+        still.qFlux = 0;
+        return still;
+      }
+      let lo = spec.tCold;
+      let hi = Math.max(spec.tCold + 0.2, tCargo);
+      let hiPath = outerPathFromInner(hi, spec);
+      if (!hiPath || !hiPath.ok) return hiPath;
+      let guard = 0;
+      while (hiPath.qFlux < qTarget && guard < 12) {
+        hi += 5;
+        hiPath = outerPathFromInner(hi, spec);
+        if (!hiPath || !hiPath.ok) return hiPath;
+        guard += 1;
+      }
+      let best = hiPath;
+      for (let i = 0; i < 40; i += 1) {
+        const mid = 0.5 * (lo + hi);
+        const path = outerPathFromInner(mid, spec);
+        if (!path || !path.ok) return path;
+        best = path;
+        best.tInner = mid;
+        if (path.qFlux > qTarget) hi = mid;
+        else lo = mid;
+        if (Math.abs(path.qFlux - qTarget) < 1e-4 * Math.max(1, Math.abs(qTarget))) break;
+      }
+      best.qFlux = qTarget;
+      best.tInner = 0.5 * (lo + hi);
+      const settled = outerPathFromInner(best.tInner, spec);
+      if (!settled || !settled.ok) return settled;
+      settled.tInner = best.tInner;
+      settled.qFlux = qTarget;
+      return settled;
+    }
+
+    function tallowLiquidFilmReady(tInterface) {
+      const filmT = tallowFilmC(tCargo, tInterface);
+      const packed = Cargoes.propertiesAt("tallow", filmT, overrides);
+      if (packed && packed.ok) return { ok: true, filmT: filmT };
+      const why = (packed && (packed.reason || (packed.missing && packed.missing.join(", ")))) || "liquid O-SB properties";
+      return {
+        ok: false,
+        filmT: filmT,
+        reason: "Liquid film temperature " + filmT.toFixed(2) + " °C is outside the Cavalcanti O-SB liquid table 50–80 °C. The table was not extended. " + why
+      };
+    }
+
+    function solveTallowVertical(length, spec, tInterface) {
+      const ready = tallowLiquidFilmReady(tInterface);
+      if (!ready.ok) return ready;
+      const film = cargoVertical(tInterface, length);
+      if (!film.ok) return film;
+      const qLiquid = film.h * (tCargo - tInterface);
+      const atInterface = outerPathFromInner(tInterface, spec);
+      if (!atInterface || !atInterface.ok) return atInterface;
+      if (!(qLiquid > 0) || atInterface.qFlux <= qLiquid) {
+        const single = solveSeries({
+          tHot: tCargo,
+          tCold: spec.tCold,
+          tInnerStart: tCargo >= 50 && tCargo <= 80 ? Math.max(50, tCargo - 0.5) : null,
+          tIn: spec.tIn,
+          tOut: spec.tOut,
+          lambdaSteel: lambdaSteel,
+          cargoH: function (tWall) { return cargoVertical(tWall, length); },
+          gap: spec.gap,
+          outerH: spec.outerH
+        });
+        if (single && single.ok) {
+          single.solidLayer = false;
+          single.deltaM = 0;
+          single.interfaceC = tInterface;
+          single.phaseNote = "Single-phase liquid path. The solid-layer thickness was not positive at the reference interface " + tInterface + " °C, so the liquid calculation was kept. The old single-phase plate temperature was not held fixed as a solid-layer input.";
+        }
+        return single;
+      }
+      let hL = film.h;
+      let q = qLiquid;
+      let path = null;
+      let Tw = tInterface;
+      let delta = 0;
+      for (let i = 0; i < 25; i += 1) {
+        const filmNow = cargoVertical(tInterface, length);
+        if (!filmNow.ok) return filmNow;
+        hL = filmNow.h;
+        q = hL * (tCargo - tInterface);
+        path = wallForRequiredFlux(spec, q);
+        if (!path || !path.ok) return path;
+        Tw = path.tInner;
+        delta = TALLOW_SOLID_LAMBDA * ((tInterface - spec.tCold) / q - path.Rext);
+        if (Math.abs((path.Rext || 0) - (atInterface.Rext || 0)) < 1e-8 && i > 2) break;
+        atInterface.Rext = path.Rext;
+      }
+      if (!(delta > 0)) {
+        const single = solveSeries({
+          tHot: tCargo,
+          tCold: spec.tCold,
+          tInnerStart: tCargo >= 50 && tCargo <= 80 ? Math.max(50, tCargo - 0.5) : null,
+          tIn: spec.tIn,
+          tOut: spec.tOut,
+          lambdaSteel: lambdaSteel,
+          cargoH: function (tWall) { return cargoVertical(tWall, length); },
+          gap: spec.gap,
+          outerH: spec.outerH
+        });
+        if (single && single.ok) {
+          single.solidLayer = false;
+          single.deltaM = delta;
+          single.interfaceC = tInterface;
+          single.phaseNote = "The solid-layer thickness was not positive, so the calculation returned to the single-phase liquid path.";
+        }
+        return single;
+      }
+      return {
+        ok: true,
+        qFlux: q,
+        U: q / (tCargo - spec.tCold),
+        tInner: Tw,
+        tOuter: path.tOuter,
+        hCargo: hL,
+        solidLayer: true,
+        deltaM: delta,
+        interfaceC: tInterface,
+        Rext: path.Rext,
+        cargoSource: "Liquid-side natural convection to the liquid/solid interface. q = hL × (Tb − Ti). Film temperature " + ready.filmT.toFixed(2) + " °C. " + (film.source || ""),
+        outerSource: path.outer && path.outer.source,
+        gapNote: path.gap ? path.gap.note : "single wall",
+        raCargo: film.ra,
+        phaseNote: "Solid-layer reference solution. Interface " + tInterface + " °C is an explicitly labeled reference or sensitivity interface scenario, not a measured O-SB crystallization temperature. δ = λsolid × [(Ti − Te)/q − Rext] = " + (delta * 1000).toFixed(2) + " mm. Tw = Te + q × Rext = " + Tw.toFixed(2) + " °C. " + tallowSolidNote() + " Savino and Siegel, NASA TN D-4015, June 1967, printed pp. 6–7, Eq. 1, give a general steady phase-change energy balance for a frozen layer on a chilled wall. That report is not a tanker correlation validated for tallow. hL and the outside resistances were iterated with temperature.",
+        trace: [
+          traceFrom(film, "Liquid film to the interface"),
+          {
+            role: "Solid-layer heat balance",
+            formula: "q = hL × (Tb − Ti); δ = λsolid × [(Ti − Te)/q − Rext]; Tw = Te + q × Rext; Q = q × A",
+            source: "Steady liquid-to-interface convection and conduction through the solid layer and the outer resistance. " + tallowSolidNote() + " Savino and Siegel 1967, printed pp. 6–7, Eq. 1, cited only as a general steady phase-change energy balance, not as a tallow tanker correlation.",
+            page: "Savino and Siegel, NASA TN D-4015, printed pp. 6–7, Eq. 1",
+            propsText: "Tb " + tCargo + " °C, Ti " + tInterface + " °C, Te " + spec.tCold + " °C, hL " + hL.toPrecision(4) + " W/m2K, Rext " + path.Rext.toPrecision(4) + " m2K/W, λsolid 0.181 W/mK, δ " + (delta * 1000).toFixed(2) + " mm.",
+            h: hL
+          },
+          path.outer ? traceFrom(path.outer, "Outer film") : null,
+          path.gap ? traceFrom(path.gap, "Gap") : null
+        ].filter(Boolean)
+      };
+    }
+
+    function solveTallowBottom(spec, tInterface, lambdaLiquid) {
+      const D = stagnantM;
+      const atColdCheck = outerPathFromInner(0.5 * (tInterface + spec.tCold), spec);
+      if (!atColdCheck || !atColdCheck.ok) return atColdCheck;
+      let Rext = atColdCheck.Rext;
+      let delta = 0;
+      let q = 0;
+      let Tw = tInterface;
+      let path = atColdCheck;
+      for (let i = 0; i < 30; i += 1) {
+        const A = lambdaLiquid * (tCargo - tInterface);
+        const B = tInterface - spec.tCold;
+        delta = (B * D - A * Rext) / (A / TALLOW_SOLID_LAMBDA + B);
+        if (!(delta > 0)) {
+          return { ok: true, solidLayer: false, deltaM: delta, useSinglePhase: true };
+        }
+        if (delta >= D) {
+          return {
+            ok: false,
+            reason: "Bottom solid-layer thickness " + (delta * 1000).toFixed(1) + " mm exceeds the stagnant-layer thickness D = " + (D * 1000).toFixed(1) + " mm. The steady two-layer model is not valid on this surface."
+          };
+        }
+        q = lambdaLiquid * (tCargo - tInterface) / (D - delta);
+        path = wallForRequiredFlux(spec, q);
+        if (!path || !path.ok) return path;
+        Tw = path.tInner;
+        if (Math.abs(path.Rext - Rext) < 1e-7) {
+          Rext = path.Rext;
+          break;
+        }
+        Rext = path.Rext;
+      }
+      return {
+        ok: true,
+        qFlux: q,
+        U: q / (tCargo - spec.tCold),
+        tInner: Tw,
+        tOuter: path.tOuter,
+        solidLayer: true,
+        deltaM: delta,
+        interfaceC: tInterface,
+        Rext: Rext,
+        cargoSource: "Bottom two-layer conduction. Liquid side and solid side are in series. q = (Tb − Ti) / [(D − δ)/λliquid] = (Ti − Te) / [δ/λsolid + Rext]. D is the stagnant-layer thickness from the coil placement, TNO 86 M printed p. 9. δ is an output.",
+        outerSource: path.outer && path.outer.source,
+        gapNote: path.gap ? path.gap.note : "double bottom",
+        phaseNote: "Bottom reference solid-layer solution at interface " + tInterface + " °C. δ = " + (delta * 1000).toFixed(2) + " mm, D = " + (D * 1000).toFixed(1) + " mm. Structural heat bridges stay on their own parallel paths in the double-bottom gap. " + tallowSolidNote(),
+        trace: [
+          {
+            role: "Bottom two-layer balance",
+            formula: "q = (Tb − Ti) / [(D − δ)/λliquid]; q = (Ti − Te) / [δ/λsolid + Rext]",
+            source: "Stagnant liquid layer and solid fat layer in series. Liquid conductivity is the existing ASHRAE melted-beef-fat 0.190 W/(m·K) figure, not an O-SB measurement. " + tallowSolidNote() + " Savino and Siegel 1967 Eq. 1 is a general steady phase-change balance, not a tallow tanker correlation.",
+            page: "TNO 86 M printed p. 9; Savino and Siegel, NASA TN D-4015, printed pp. 6–7, Eq. 1",
+            propsText: "Tb " + tCargo + " °C, Ti " + tInterface + " °C, Te " + spec.tCold + " °C, D " + (D * 1000).toFixed(1) + " mm, δ " + (delta * 1000).toFixed(2) + " mm, λliquid " + lambdaLiquid + " W/mK, λsolid 0.181 W/mK, Rext " + Rext.toPrecision(4) + " m2K/W.",
+            h: q / Math.max(tCargo - Tw, 1e-9)
+          },
+          path.outer ? traceFrom(path.outer, "Outer film") : null,
+          path.gap ? traceFrom(path.gap, "Gap") : null
+        ].filter(Boolean)
+      };
+    }
+
+    function solveTallowUllage(tInterfaceIgnored) {
+      const H = areas.ullageHeight;
+      if (!(H > 0)) return { ok: false, reason: "Ullage height is missing." };
+      const L = env.L;
+      const B = env.cargoBreadth;
+      const geometry = ullageViewMatrix(L, B, H);
+      const patches = [
+        { id: "deck", label: "Deck", kind: "deck", area: areas.deck.area, length: areas.deck.length, wet: false, tCold: tAir, orientation: "hot-up" },
+        { id: "port-ullage-wet", label: "Port ullage, seawater", kind: "port", area: areas.portUllageWet.area, length: areas.portUllageWet.length, wet: true, tCold: tSea, orientation: "vertical" },
+        { id: "port-ullage-dry", label: "Port ullage, air", kind: "port", area: areas.portUllageDry.area, length: areas.portUllageDry.length, wet: false, tCold: tAir, orientation: "vertical" },
+        { id: "starboard-ullage-wet", label: "Starboard ullage, seawater", kind: "starboard", area: areas.starboardUllageWet.area, length: areas.starboardUllageWet.length, wet: true, tCold: tSea, orientation: "vertical" },
+        { id: "starboard-ullage-dry", label: "Starboard ullage, air", kind: "starboard", area: areas.starboardUllageDry.area, length: areas.starboardUllageDry.length, wet: false, tCold: tAir, orientation: "vertical" },
+        { id: "aft-ullage", label: "Aft ullage strip", kind: "aft", area: B * H, length: H, wet: false, tCold: tAft, orientation: "vertical", bulkhead: true },
+        { id: "forward-ullage", label: "Forward ullage strip", kind: "forward", area: B * H, length: H, wet: false, tCold: tFwd, orientation: "vertical", bulkhead: true }
+      ].filter(function (patch) {
+        if (patch.bulkhead && !Number.isFinite(patch.tCold)) return false;
+        return patch.area > 1e-9;
+      });
+      const temps = {};
+      patches.forEach(function (patch) {
+        temps[patch.id] = 0.5 * (tCargo + patch.tCold);
+      });
+      function kindTemperature(kind) {
+        const group = patches.filter(function (patch) { return patch.kind === kind; });
+        let area = 0;
+        let sum = 0;
+        group.forEach(function (patch) {
+          area += patch.area;
+          sum += temps[patch.id] * patch.area;
+        });
+        return area > 0 ? sum / area : 0.5 * (tCargo + tAir);
+      }
+      let lastRows = null;
+      for (let iter = 0; iter < 30; iter += 1) {
+        const radSurfaces = [{ tC: tCargo, eps: TALLOW_EPS_CARGO_UPPER }].concat(geometry.kinds.slice(1).map(function (kind) {
+          return { tC: kindTemperature(kind), eps: emissivity };
+        }));
+        const rad = radiosityNetFlux(radSurfaces, geometry.view);
+        if (!rad) return { ok: false, reason: "Ullage radiation balance could not be solved." };
+        const receivedByKind = {};
+        geometry.kinds.forEach(function (kind, index) {
+          if (kind === "liquid") return;
+          receivedByKind[kind] = rad[index].qReceived;
+        });
+        const rows = [];
+        let maxDT = 0;
+        for (let p = 0; p < patches.length; p += 1) {
+          const patch = patches[p];
+          let hConv = 0;
+          let convNote = "";
+          let convTrace = null;
+          if (patch.id === "deck") {
+            const film = ullageDeckConvection(temps[patch.id]);
+            if (!film.ok) return film;
+            hConv = film.h;
+            convNote = film.source;
+            convTrace = traceFrom(film, "Deck ullage gas convection");
+          } else {
+            const film = ullageVerticalGas(temps[patch.id], patch.length);
+            if (!film.ok) return film;
+            hConv = film.h;
+            convNote = film.source;
+            convTrace = traceFrom(film, "Side ullage gas convection");
+          }
+          const qConv = hConv * (tCargo - temps[patch.id]);
+          const kindArea = patch.kind === "deck" ? areas.deck.area
+            : patch.kind === "port" ? areas.portUllage.area
+            : patch.kind === "starboard" ? areas.starboardUllage.area
+            : B * H;
+          const qRad = receivedByKind[patch.kind] * (patch.area / Math.max(kindArea, 1e-9));
+          const qFlux = qConv + qRad;
+          const spec = {
+            tCold: patch.tCold,
+            tIn: patch.id === "deck" ? tDeck : (patch.bulkhead ? tBulk : tInSide),
+            tOut: patch.id === "deck" || patch.bulkhead ? 0 : tOutSide,
+            gap: patch.id === "deck" || patch.bulkhead ? null : function (a, b) { return wingGap(a, b, patch.area); },
+            outerH: function (tWall) {
+              if (patch.bulkhead) {
+                if (Math.abs(tWall - patch.tCold) < 1e-9) return { ok: true, h: 0, source: "equal temperature", formula: "equal temperature" };
+                const tf = 0.5 * (tWall + patch.tCold);
+                if (tf < AIR_TABLE[0].t || tf > AIR_TABLE[AIR_TABLE.length - 1].t) {
+                  return { ok: false, reason: "Compartment air film temperature " + tf.toFixed(2) + " °C is outside the dry-air table." };
+                }
+                const air = airProps(tf);
+                const ra = rayleigh(air, tWall - patch.tCold, patch.length);
+                const corr = churchillChu(ra, air.pr);
+                if (!corr.ok) return corr;
+                return {
+                  ok: true,
+                  h: corr.nu * air.lambda / patch.length,
+                  ra: ra,
+                  formula: "Nu = [0.825 + 0.387 Ra^(1/6) / (1 + (0.492/Pr)^(9/16))^(8/27)]^2",
+                  source: corr.source + ". Compartment air is treated as still air at the entered compartment temperature.",
+                  page: "Churchill and Chu 1975; Incropera Eq. 9.26",
+                  evalT: tf,
+                  propsText: propLine(air, tf, "Compartment-air film properties")
+                };
+              }
+              if (patch.id === "deck") return outerH("air", "hot-up", tWall, tAir, areas.deck.length, salinity, { speed: windSpeed, flowLength: env.L });
+              return outerH(patch.wet ? "sea" : "air", "vertical", tWall, patch.wet ? tSea : tAir, patch.length, salinity, { speed: windSpeed, flowLength: env.L });
+            }
+          };
+          const path = wallForRequiredFlux(spec, Math.max(qFlux, 0));
+          if (!path || !path.ok) return path;
+          maxDT = Math.max(maxDT, Math.abs(path.tInner - temps[patch.id]));
+          temps[patch.id] = 0.5 * (temps[patch.id] + path.tInner);
+          const qParallel = SIGMA * (Math.pow(kelvin(tCargo), 4) - Math.pow(kelvin(temps.deck), 4)) / (1 / TALLOW_EPS_CARGO_UPPER + 1 / emissivity - 1);
+          rows.push({
+            id: patch.id,
+            label: patch.label,
+            area: patch.area,
+            qKw: qFlux * patch.area / 1000,
+            U: (tCargo - patch.tCold) !== 0 ? qFlux / (tCargo - patch.tCold) : 0,
+            tInner: path.tInner,
+            tOuter: path.tOuter,
+            status: "calculated",
+            wet: patch.wet,
+            gasPath: true,
+            solidLayer: false,
+            solidLayerPath: false,
+            epsCargo: patch.id === "deck" ? TALLOW_EPS_CARGO_UPPER : null,
+            radiativeUpperBound: patch.id === "deck",
+            bulkheadUllage: !!patch.bulkhead,
+            reason: (patch.id === "deck"
+              ? "Deck radiative upper bound for boiler sizing. εcargo = 1 is the physical upper bound of radiative emission for the given temperatures, not a measured tallow emissivity. Crude-oil emissivity 0.95 was not copied. Deck paint emissivity remains " + emissivity + ". "
+              : "Ullage gas path. This surface touches the tank gas volume, not the liquid oil. No solid-oil layer was applied. ")
+              + "Side and deck radiation were solved in the same enclosure balance. The full parallel-plate radiation was not loaded separately onto each surface. Gas convection for the ullage height is in parallel with radiation.",
+            phase: "No solid-fat layer. Ullage surfaces use gas convection and radiation only.",
+            sources: [convNote, path.outer && path.outer.source],
+            trace: [
+              convTrace,
+              {
+                role: "Ullage radiation",
+                formula: "qrad = σ × (Ts^4 − Td^4) / (1/εcargo + 1/εdeck − 1) for the wide parallel liquid-to-deck pair; enclosure radiosities from NASA Eqs. 3-6 and 3-7; radiation and gas convection in parallel",
+                source: "Howell and Siegel, Thermal Radiation Heat Transfer, Volume 2, NASA SP-164, 1969. Printed p. 73, Example 3-1: for infinite parallel plates all radiation leaving one plate arrives at the other, F12 = F21 = 1. Printed p. 74, Eq. 3-10: q1 = −q2 = σ(T1^4 − T2^4) / (1/ε1 + 1/ε2 − 1). Printed p. 72, Eqs. 3-6 and 3-7, gray-enclosure radiosities. Temperatures are kelvin. For tallow, εcargo = 1 is the blackbody upper bound, not a measured free-surface emissivity. Deck and painted ullage walls keep the painted-steel emissivity " + emissivity + ". Configuration factors were obtained by integrating the NASA chapter 2 definition over the ullage rectangles, then the side and deck shares were taken from the same radiosity balance. The deck parallel-plate flux at the current deck temperature is " + qParallel.toPrecision(4) + " W/m2 and was not also added in full to the side walls.",
+                page: "Howell and Siegel, NASA SP-164 Vol. 2, printed pp. 72–74, Eqs. 3-6, 3-7 and 3-10",
+                propsText: "Ts " + tCargo.toFixed(2) + " °C, wall " + path.tInner.toFixed(2) + " °C, q_conv " + qConv.toPrecision(4) + " W/m2, q_rad received " + qRad.toPrecision(4) + " W/m2, εcargo 1, εpaint " + emissivity + ".",
+                h: hConv
+              },
+              path.outer ? traceFrom(path.outer, "Outer film") : null,
+              path.gap ? traceFrom(path.gap, "Gap") : null
+            ].filter(Boolean)
+          });
+        }
+        lastRows = rows;
+        if (maxDT < 0.03) break;
+      }
+      return { ok: true, rows: lastRows };
+    }
+
+    function ullageDeckConvection(tWall) {
+      const ullageH = areas.ullageHeight;
+      if (!(ullageH > 0)) return { ok: false, reason: "Ullage height is missing. Fill is at most 98%, so an ullage space is required." };
+      if (!(Math.abs(tCargo - tWall) > 1e-9)) return { ok: true, h: 0, source: "equal temperature", formula: "equal temperature", ra: 0 };
+      const tFilm = 0.5 * (tCargo + tWall);
+      if (tFilm < AIR_TABLE[0].t || tFilm > AIR_TABLE[AIR_TABLE.length - 1].t) {
+        return { ok: false, reason: "Ullage film temperature " + tFilm.toFixed(2) + " °C is outside the dry-air table." };
+      }
+      const air = airProps(tFilm);
+      const aspect = env.cargoBreadth / ullageH;
+      const ra = rayleigh(air, tCargo - tWall, ullageH);
+      const corr = ullageCavityNu(ra, air.pr, aspect);
+      if (!corr.ok) {
+        return { ok: false, reason: "Deck ullage convection stopped. " + corr.reason + " Characteristic length is ullage height " + ullageH.toFixed(3) + " m, not tank width and not L = A/P." };
+      }
+      return {
+        ok: true,
+        h: corr.nu * air.lambda / ullageH,
+        ra: ra,
+        formula: corr.formula + "; h_conv = Nu lambda / H_ullage",
+        source: "Deck underside faces the ullage gas. Characteristic length is ullage height " + ullageH.toFixed(3) + " m. " + corr.source + " Gas convection is added in parallel with the enclosure radiation. Ullage gas properties follow ambient air, Pachis 2018 §3.3.2.",
+        page: corr.page,
+        range: corr.range,
+        evalT: tFilm,
+        propsText: propLine(air, tFilm, "Ullage-gas properties taken as dry air")
+      };
+    }
+
     function finishSurface(row, phaseStop) {
       if (phaseStop) {
         row.qKw = null;
@@ -1010,6 +1593,8 @@
         row.phase = phase.finding;
       } else if (phase && phase.kind === "wax") {
         row.phase = "Inner wall " + row.tInner.toFixed(2) + " °C is above the sourced pour point. Wax appearance temperature was not found. Pour point is not WAT, so absence of a wax layer is not claimed. A solid layer was not applied because its thickness was not sourced.";
+      } else if (cargoId === "tallow") {
+        row.phase = "Tallow reference path. The Cavalcanti 40 °C and 50 °C observations are not a precise crystallization temperature.";
       } else if (phase && phase.liquidPresentedAtOrAbove != null) {
         row.phase = "No solid layer was applied. Inner wall " + row.tInner.toFixed(2) + " °C is at or above the Cavalcanti Table 16 minimum liquid temperature 50 °C of O-SB. 50 °C is not a freezing temperature.";
       } else if (phase && phase.solidBelow != null) {
@@ -1019,29 +1604,41 @@
       }
       if (cargoId === "tallow" && row.status === "calculated") {
         row.provisional = true;
-        row.reason = (row.reason ? row.reason + " " : "") + "Provisional tallow reference result. Specific heat is the CHRIS 0.478 Btu/lb-°F figure printed for 190–260 °F, not an O-SB measurement at this film temperature. Conductivity is the ASHRAE melted-beef-fat 0.190 W/(m·K) figure printed at 35 °C, not an O-SB measurement. Newtonian viscosity is a reference pre-calculation only from 50 to 80 °C.";
+        row.reason = (row.reason ? row.reason + " " : "") + "Provisional tallow reference result, not a verified O-SB result. Specific heat is the CHRIS 0.478 Btu/lb-°F figure printed for 190–260 °F, not an O-SB measurement at this film temperature. Liquid conductivity is the ASHRAE melted-beef-fat 0.190 W/(m·K) figure printed at 35 °C, not an O-SB measurement. Newtonian viscosity is a reference pre-calculation only from 50 to 80 °C.";
       }
       return true;
     }
+
+    const tInterface = cargoId === "tallow" ? tallowInterfaceC(input) : null;
+    let tallowUllage = null;
 
     function sidePatch(id, label, patch, wet) {
       if (!(patch.area > 1e-9)) {
         addSurface({ id: id, label: label, area: 0, qKw: 0, status: "no area", wet: wet });
         return true;
       }
-      const solved = solveSeries({
-        tHot: tCargo,
+      const spec = {
         tCold: wet ? tSea : tAir,
-        tInnerStart: cargoId === "tallow" && tCargo >= 50 && tCargo <= 80 ? Math.max(50, tCargo - 0.5) : null,
         tIn: tInSide,
         tOut: tOutSide,
-        lambdaSteel: lambdaSteel,
-        cargoH: function (tWall) { return cargoVertical(tWall, patch.length); },
         gap: function (a, b) { return wingGap(a, b, patch.area); },
         outerH: function (tWall) {
           return outerH(wet ? "sea" : "air", "vertical", tWall, wet ? tSea : tAir, patch.length, salinity, { speed: windSpeed, flowLength: env.L });
         }
-      });
+      };
+      const solved = cargoId === "tallow"
+        ? solveTallowVertical(patch.length, spec, tInterface)
+        : solveSeries({
+          tHot: tCargo,
+          tCold: spec.tCold,
+          tInnerStart: null,
+          tIn: tInSide,
+          tOut: tOutSide,
+          lambdaSteel: lambdaSteel,
+          cargoH: function (tWall) { return cargoVertical(tWall, patch.length); },
+          gap: spec.gap,
+          outerH: spec.outerH
+        });
       if (!solved || !solved.ok) {
         addSurface({ id: id, label: label, area: patch.area, qKw: null, status: "stopped", reason: (solved && solved.reason ? solved.reason : "could not be solved") + (phase && phase.sfcUntabulated ? " " + phase.finding : ""), wet: wet });
         return false;
@@ -1050,9 +1647,15 @@
         id: id, label: label, area: patch.area, qKw: solved.qFlux * patch.area / 1000, U: solved.U,
         tInner: solved.tInner, tOuter: solved.tOuter, status: "calculated", wet: wet,
         sources: [solved.cargoSource, solved.outerSource, solved.gapNote],
-        trace: solved.trace
+        trace: solved.trace,
+        solidLayer: !!solved.solidLayer,
+        deltaM: solved.deltaM,
+        interfaceC: solved.interfaceC
       };
-      const ok = finishSurface(row, solidLayerStop(phase, solved.tInner, tCargo));
+      const ok = cargoId === "tallow"
+        ? finishSurface(row, null)
+        : finishSurface(row, solidLayerStop(phase, solved.tInner, tCargo));
+      if (cargoId === "tallow" && solved.phaseNote) row.phase = solved.phaseNote;
       addSurface(row);
       return ok;
     }
@@ -1092,7 +1695,41 @@
       return ok;
     }
 
-    if (areas.portUllage.area > 1e-6) {
+    if (cargoId === "tallow") {
+      tallowUllage = solveTallowUllage();
+      if (!tallowUllage || !tallowUllage.ok) {
+        ["port-ullage-wet", "port-ullage-dry", "starboard-ullage-wet", "starboard-ullage-dry"].forEach(function (id) {
+          const wet = id.indexOf("wet") >= 0;
+          const patch = id === "port-ullage-wet" ? areas.portUllageWet
+            : id === "port-ullage-dry" ? areas.portUllageDry
+            : id === "starboard-ullage-wet" ? areas.starboardUllageWet
+            : areas.starboardUllageDry;
+          if (!(patch.area > 1e-9)) return;
+          addSurface({
+            id: id,
+            label: id.indexOf("port") >= 0 ? (wet ? "Port ullage, seawater" : "Port ullage, air") : (wet ? "Starboard ullage, seawater" : "Starboard ullage, air"),
+            area: patch.area,
+            qKw: null,
+            status: "stopped",
+            wet: wet,
+            gasPath: true,
+            solidLayerPath: false,
+            reason: (tallowUllage && tallowUllage.reason) || "Tallow ullage gas and radiation balance could not be solved."
+          });
+        });
+        allOk = false;
+      } else {
+        tallowUllage.rows.forEach(function (row) {
+          if (row.bulkheadUllage || row.id === "deck") return;
+          if (!(row.area > 1e-9)) return;
+          finishSurface(row, null);
+          row.phase = "No solid-fat layer. This ullage surface touches the tank gas volume, not the liquid oil. A plate temperature on this surface does not start a tallow solidification check.";
+          row.solidLayerPath = false;
+          row.gasPath = true;
+          addSurface(row);
+        });
+      }
+    } else if (areas.portUllage.area > 1e-6) {
       allOk = ullagePatch("port-ullage-wet", "Port ullage, seawater", areas.portUllageWet, true) && allOk;
       allOk = ullagePatch("port-ullage-dry", "Port ullage, air", areas.portUllageDry, false) && allOk;
       allOk = ullagePatch("starboard-ullage-wet", "Starboard ullage, seawater", areas.starboardUllageWet, true) && allOk;
@@ -1108,32 +1745,82 @@
         addSurface({ id: "bottom", label: "Bottom", area: areas.bottom.area, qKw: null, status: "stopped", reason: "Bottom: cargo conductivity could not be evaluated at the cargo temperature. " + ((bulkProps && (bulkProps.reason || (bulkProps.missing && bulkProps.missing.join(", ")))) || "cargo properties") });
         allOk = false;
       } else {
-      const solved = solveSeries({
-        tHot: tCargo,
+      const bottomSpec = {
         tCold: areas.bottom.wet ? tSea : tAir,
         tIn: tInBot,
         tOut: tOutBot,
-        lambdaSteel: lambdaSteel,
-        cargoH: function () {
-          return { ok: true, h: lambdaCargo / stagnantM, formula: "h = lambda / delta", source: "TNO 86 M printed p. 9, stagnant layer about 3/4 of coil-to-bottom distance, alpha ≈ lambda/delta", page: "TNO 86 M printed p. 9", ra: 0, evalT: tCargo, propsText: "Cargo lambda " + lambdaCargo + " W/mK at cargo temperature " + tCargo + " °C. Stagnant layer " + (stagnantM * 1000).toFixed(1) + " mm." };
-        },
         gap: function (a, b) { return dbGap(a, b, areas.bottom.area); },
-        outerH: function (tWall) {
-          return shipBottomOuter(tWall);
+        outerH: function (tWall) { return shipBottomOuter(tWall); }
+      };
+      let solved = null;
+      if (cargoId === "tallow") {
+        const two = solveTallowBottom(bottomSpec, tInterface, lambdaCargo);
+        if (two && two.ok && two.useSinglePhase) {
+          solved = solveSeries({
+            tHot: tCargo,
+            tCold: bottomSpec.tCold,
+            tIn: tInBot,
+            tOut: tOutBot,
+            lambdaSteel: lambdaSteel,
+            cargoH: function () {
+              return { ok: true, h: lambdaCargo / stagnantM, formula: "h = lambda / delta", source: "TNO 86 M printed p. 9, stagnant layer about 3/4 of coil-to-bottom distance, alpha ≈ lambda/delta", page: "TNO 86 M printed p. 9", ra: 0, evalT: tCargo, propsText: "Cargo lambda " + lambdaCargo + " W/mK at cargo temperature " + tCargo + " °C. Stagnant layer " + (stagnantM * 1000).toFixed(1) + " mm." };
+            },
+            gap: bottomSpec.gap,
+            outerH: bottomSpec.outerH
+          });
+          if (solved && solved.ok) {
+            solved.solidLayer = false;
+            solved.phaseNote = "Bottom stayed on the stagnant liquid-layer model because the solid-layer thickness was not positive.";
+          }
+        } else {
+          solved = two;
         }
-      });
+      } else {
+        solved = solveSeries({
+          tHot: tCargo,
+          tCold: bottomSpec.tCold,
+          tIn: tInBot,
+          tOut: tOutBot,
+          lambdaSteel: lambdaSteel,
+          cargoH: function () {
+            return { ok: true, h: lambdaCargo / stagnantM, formula: "h = lambda / delta", source: "TNO 86 M printed p. 9, stagnant layer about 3/4 of coil-to-bottom distance, alpha ≈ lambda/delta", page: "TNO 86 M printed p. 9", ra: 0, evalT: tCargo, propsText: "Cargo lambda " + lambdaCargo + " W/mK at cargo temperature " + tCargo + " °C. Stagnant layer " + (stagnantM * 1000).toFixed(1) + " mm." };
+          },
+          gap: bottomSpec.gap,
+          outerH: bottomSpec.outerH
+        });
+      }
       if (!solved || !solved.ok) {
         addSurface({ id: "bottom", label: "Bottom", area: areas.bottom.area, qKw: null, status: "stopped", reason: (solved && solved.reason ? solved.reason : "could not be solved") + (phase && phase.sfcUntabulated ? " " + phase.finding : "") });
         allOk = false;
       } else {
-        const row = { id: "bottom", label: "Bottom", area: areas.bottom.area, qKw: solved.qFlux * areas.bottom.area / 1000, U: solved.U, status: "calculated", tInner: solved.tInner, tOuter: solved.tOuter, sources: [solved.cargoSource, solved.outerSource, solved.gapNote], trace: solved.trace };
-        allOk = finishSurface(row, solidLayerStop(phase, solved.tInner, tCargo)) && allOk;
-        addSurface(row);
+        const row = { id: "bottom", label: "Bottom", area: areas.bottom.area, qKw: solved.qFlux * areas.bottom.area / 1000, U: solved.U, status: "calculated", tInner: solved.tInner, tOuter: solved.tOuter, sources: [solved.cargoSource, solved.outerSource, solved.gapNote], trace: solved.trace, solidLayer: !!solved.solidLayer, deltaM: solved.deltaM, interfaceC: solved.interfaceC };
+        if (cargoId === "tallow") {
+          finishSurface(row, null);
+          if (solved.phaseNote) row.phase = solved.phaseNote;
+          addSurface(row);
+        } else {
+          allOk = finishSurface(row, solidLayerStop(phase, solved.tInner, tCargo)) && allOk;
+          addSurface(row);
+        }
       }
       }
     }
 
-    {
+    if (cargoId === "tallow") {
+      const deckRow = tallowUllage && tallowUllage.ok ? tallowUllage.rows.find(function (row) { return row.id === "deck"; }) : null;
+      if (!deckRow) {
+        addSurface({ id: "deck", label: "Deck", area: areas.deck.area, qKw: null, status: "stopped", reason: (tallowUllage && tallowUllage.reason) || "Tallow deck ullage balance could not be solved.", gasPath: true, solidLayerPath: false });
+        allOk = false;
+      } else {
+        finishSurface(deckRow, null);
+        deckRow.phase = "No solid-fat layer. The deck faces the ullage gas. Deck radiation uses εcargo = 1 as the physical upper bound, not as a measured tallow emissivity.";
+        deckRow.solidLayerPath = false;
+        deckRow.gasPath = true;
+        deckRow.epsCargo = 1;
+        deckRow.radiativeUpperBound = true;
+        addSurface(deckRow);
+      }
+    } else {
       const solved = solveSeries({
         tHot: tCargo,
         tCold: tAir,
@@ -1167,15 +1854,9 @@
         allOk = false;
         return;
       }
-      const solved = solveSeries({
-        tHot: tCargo,
-        tCold: tComp,
-        tInnerStart: cargoId === "tallow" && tCargo >= 50 && tCargo <= 80 ? Math.max(50, tCargo - 0.5) : null,
-        tIn: tBulk,
-        tOut: 0,
-        lambdaSteel: lambdaSteel,
-        cargoH: function (tWall) { return cargoVertical(tWall, areas.forward.length); },
-        outerH: function (tWall) {
+      const liquidBulkArea = env.cargoBreadth * areas.fillH;
+      const liquidBulkLength = Math.max(areas.fillH, 1e-6);
+      const endOuter = function (tWall) {
           if (Math.abs(tWall - tComp) < 1e-9) return { ok: true, h: 0, source: "equal temperature", formula: "equal temperature" };
           const tf = 0.5 * (tWall + tComp);
           if (tf < AIR_TABLE[0].t || tf > AIR_TABLE[AIR_TABLE.length - 1].t) {
@@ -1198,28 +1879,57 @@
             evalT: tf,
             propsText: propLine(air, tf, "Compartment-air film properties")
           };
-        }
-      });
+      };
+      if (cargoId === "tallow" && (!tallowUllage || !tallowUllage.ok)) {
+        addSurface({ id: id, label: label, area: areaBulk, qKw: null, status: "stopped", reason: "The bulkhead ullage strip could not be solved with the ullage gas and radiation balance. A solid-oil layer was not applied to that strip." });
+        allOk = false;
+        return;
+      }
+      const solved = cargoId === "tallow"
+        ? solveTallowVertical(liquidBulkLength, { tCold: tComp, tIn: tBulk, tOut: 0, gap: null, outerH: endOuter }, tInterface)
+        : solveSeries({
+          tHot: tCargo,
+          tCold: tComp,
+          tInnerStart: null,
+          tIn: tBulk,
+          tOut: 0,
+          lambdaSteel: lambdaSteel,
+          cargoH: function (tWall) { return cargoVertical(tWall, areas.forward.length); },
+          outerH: endOuter
+        });
       if (!solved || !solved.ok) {
         addSurface({ id: id, label: label, area: areaBulk, qKw: null, status: "stopped", reason: (solved && solved.reason ? solved.reason : "bulkhead could not be solved") + (phase && phase.sfcUntabulated ? " " + phase.finding : "") });
         allOk = false;
         return;
       }
+      const ullageAdd = tallowUllage && tallowUllage.ok
+        ? tallowUllage.rows.find(function (row) { return row.id === (id === "forward" ? "forward-ullage" : "aft-ullage"); })
+        : null;
+      let qBulk = solved.qFlux * (cargoId === "tallow" ? liquidBulkArea : areaBulk) / 1000;
+      if (ullageAdd && Number.isFinite(ullageAdd.qKw)) qBulk += ullageAdd.qKw;
       const row = {
         id: id,
         label: label,
         area: areaBulk,
-        qKw: solved.qFlux * areaBulk / 1000,
+        qKw: qBulk,
         U: solved.U,
         status: "calculated",
         tCavity: tComp,
         tInner: solved.tInner,
         tOuter: solved.tOuter,
-        sources: [solved.cargoSource, solved.outerSource, "Entered compartment air temperature " + tComp + " °C. Compartment length " + (id === "forward" ? env.fwdLength : env.aftLength) + " m was not used to invent an air temperature."],
-        trace: solved.trace
+        solidLayer: !!solved.solidLayer,
+        deltaM: solved.deltaM,
+        sources: [solved.cargoSource, solved.outerSource, "Entered compartment air temperature " + tComp + " °C. Compartment length " + (id === "forward" ? env.fwdLength : env.aftLength) + " m was not used to invent an air temperature."].concat(cargoId === "tallow" ? ["Liquid-contact bulkhead area " + liquidBulkArea.toFixed(2) + " m² uses the liquid or solid-layer path. The ullage strip " + (env.cargoBreadth * areas.ullageHeight).toFixed(2) + " m² uses gas convection and radiation only and is included in this bulkhead heat loss."] : []),
+        trace: (solved.trace || []).concat(ullageAdd && ullageAdd.trace ? ullageAdd.trace : [])
       };
-      allOk = finishSurface(row, solidLayerStop(phase, solved.tInner, tCargo)) && allOk;
-      addSurface(row);
+      if (cargoId === "tallow") {
+        finishSurface(row, null);
+        if (solved.phaseNote) row.phase = solved.phaseNote;
+        addSurface(row);
+      } else {
+        allOk = finishSurface(row, solidLayerStop(phase, solved.tInner, tCargo)) && allOk;
+        addSurface(row);
+      }
     }
 
     endSurface("forward", "Forward bulkhead / forward compartment", tFwd);
@@ -1247,8 +1957,12 @@
     const provisional = cargoId === "tallow" && surfaces.some(function (row) { return row.status === "calculated"; });
     if (!allOk) warnings.push("Some surfaces stopped, so a verified tank total is not given.");
     if (cargoId === "tallow") {
-      warnings.push("Tallow method: Cavalcanti 2008 O-SB density Table 37 and dynamic viscosity Table 16, linear density and ln(mu) versus 1/T(K). Newtonian approximation is a reference pre-calculation only from 50 to 80 °C. Specific heat is CHRIS 0.478, not O-SB. Conductivity is ASHRAE melted beef fat 0.190 W/(m·K) at 35 °C, not O-SB. Sensitivity viscosity is the Smanalieva cow visceral fat relation from printed p. 29. The two viscosities are not exact upper and lower bounds for all tallow types.");
+      warnings.push("Tallow method: Cavalcanti 2008 O-SB density Table 37 and dynamic viscosity Table 16, linear density and ln(mu) versus 1/T(K). Newtonian approximation is a reference pre-calculation only from 50 to 80 °C. Specific heat is CHRIS 0.478, not O-SB. Liquid conductivity is ASHRAE melted beef fat 0.190 W/(m·K) at 35 °C, not O-SB. Sensitivity viscosity is the Smanalieva cow visceral fat relation from printed p. 29. The two viscosities are not exact upper and lower bounds for all tallow types.");
+      warnings.push("Reference interface scenario " + tInterface + " °C. Cavalcanti observed O-SB solid at 40 °C and liquid at 50 °C. Those observations are not a precise crystallization temperature. Sensitivity scenarios are 40 °C and 50 °C. For bulk 55 °C and interface 45 °C, the liquid film temperature is 50 °C, which the Cavalcanti data covers. For the 40 °C scenario, the film temperature 47.5 °C is outside that data and was not extended. Physical validation needs the real cargo solid-fat fraction or a DSC cooling curve.");
+      warnings.push(tallowSolidNote());
+      warnings.push("Port and starboard ullage are the gas region above the liquid. A cold ullage plate does not start a solidification check. Ullage uses gas convection and radiation only. Deck radiation uses εcargo = 1 as the physical upper bound of radiative emission, not as a measured tallow emissivity. The reference result is not a verified O-SB result.");
       if (!(tCargo >= 50 && tCargo <= 80)) warnings.push("Cargo temperature " + tCargo + " °C is outside the Newtonian reference range 50–80 °C. Tallow surface results that need liquid O-SB properties are provisional or Unavailable.");
+      if (tInterface === 40 && tCargo === 55) warnings.push("The 40 °C interface scenario has liquid film temperature 47.5 °C, which is outside the Cavalcanti O-SB liquid table. That scenario is marked and the data were not extended.");
     }
 
     const result = {
@@ -1267,12 +1981,33 @@
       warnings: warnings,
       phaseFinding: phase ? phase.finding : "",
       provisional: provisional,
+      verifiedOsb: false,
       missing: [],
+      tallowInterfaceC: cargoId === "tallow" ? tInterface : null,
+      tallowSolidLambda: cargoId === "tallow" ? TALLOW_SOLID_LAMBDA : null,
+      tallowSolidLambdaOsb: cargoId === "tallow" ? false : null,
+      tallowAktayLambda: cargoId === "tallow" ? TALLOW_AKTAY_LAMBDA : null,
+      deckEpsCargo: cargoId === "tallow" ? 1 : null,
       reason: allOk ? "" : stopped.map(function (row) {
         return row.label + ": " + (row.reason || "stopped");
       }).join(" ")
     };
-    if (cargoId === "tallow" && !input.tallowSensitivity) {
+    if (cargoId === "tallow") {
+      const deckRow = surfaces.find(function (row) { return row.id === "deck"; });
+      result.radiativeUpperBound = deckRow && deckRow.status === "calculated" ? {
+        qKw: deckRow.qKw,
+        epsCargo: 1,
+        note: "Deck radiative upper bound. εcargo = 1 is the physical upper bound of radiative emission for the given temperatures, not a measured tallow emissivity."
+      } : { qKw: null, epsCargo: 1, note: "Deck radiative upper bound was not calculated." };
+      result.referenceScenario = {
+        interfaceC: tInterface,
+        label: "Reference interface scenario",
+        verifiedOsb: false,
+        partialKw: result.partialKw,
+        totalKw: result.totalKw
+      };
+    }
+    if (cargoId === "tallow" && !input.tallowSensitivity && !input.tallowInterfaceScenario) {
       const sensitivityOverrides = Object.assign({}, overrides, { tallowViscosity: "smanalieva" });
       delete sensitivityOverrides.viscosityCs;
       const sensitivity = calculate(Object.assign({}, input, { tallowSensitivity: true, overrides: sensitivityOverrides }));
@@ -1286,6 +2021,23 @@
         mu55: Cargoes.tallowMuSmanalieva(55),
         note: "Sensitivity heat loss uses the Smanalieva cow visceral fat viscosity and the Cavalcanti O-SB density. It is not an exact upper or lower bound for all tallow types."
       };
+      result.interfaceSensitivity = [40, 50].map(function (ti) {
+        const scenario = calculate(Object.assign({}, input, { tallowInterfaceScenario: true, tallowInterfaceC: ti }));
+        const filmT = tallowFilmC(tCargo, ti);
+        const outside = !(filmT >= 50 && filmT <= 80);
+        return {
+          interfaceC: ti,
+          filmC: filmT,
+          outsideCavalcantiData: outside,
+          partialKw: scenario.partialKw,
+          totalKw: scenario.totalKw,
+          complete: scenario.complete,
+          surfaces: scenario.surfaces,
+          note: outside
+            ? ("Interface " + ti + " °C gives liquid film temperature " + filmT.toFixed(1) + " °C, which is outside the Cavalcanti O-SB liquid data. The data were not extended. Surfaces that need that film stay marked.")
+            : ("Interface " + ti + " °C sensitivity scenario. Liquid film temperature " + filmT.toFixed(1) + " °C is inside the Cavalcanti O-SB liquid table. This is not a verified O-SB result.")
+        };
+      });
     }
     return result;
   }
@@ -1434,6 +2186,10 @@
         sensitivityPartialKw: result.sensitivity ? result.sensitivity.partialKw : null,
         sensitivityComplete: result.sensitivity ? result.sensitivity.complete : false,
         sensitivityNote: result.sensitivity ? result.sensitivity.note : "",
+        referenceInterfaceC: result.tallowInterfaceC,
+        radiativeUpperBoundKw: result.radiativeUpperBound ? result.radiativeUpperBound.qKw : null,
+        interfaceSensitivity: result.interfaceSensitivity || null,
+        verifiedOsb: false,
         reasons: reasons
       };
     });

@@ -195,13 +195,23 @@
     if (!result.surfaces || !result.surfaces.length) {
       const why = result.reason || ((result.missing && result.missing.length) ? ("Missing input or property: " + result.missing.join(", ") + ".") : "The cargo calculation stopped.");
       total = "No tank total is given. " + why;
+    } else if (result.complete && result.cargoId === "tallow") {
+      total = "Tallow reference tank total: " + fmt(result.totalKw, 2) + " kW at interface " + fmt(result.tallowInterfaceC, 0) + " °C. This is not a verified O-SB result.";
     } else if (result.complete) {
       total = "Tank total: " + fmt(result.totalKw, 2) + " kW" + (result.provisional ? " (provisional)" : "");
     } else {
       total = "No verified tank total. The partial sum of calculated surfaces is " + fmt(result.partialKw, 2) + " kW; stopped surfaces are Unavailable and are not included.";
     }
+    if (result.radiativeUpperBound && Number.isFinite(result.radiativeUpperBound.qKw)) {
+      total += " Deck radiative upper bound " + fmt(result.radiativeUpperBound.qKw, 2) + " kW, εcargo = 1.";
+    }
     if (result.sensitivity) {
       total += " Sensitivity partial sum " + fmt(result.sensitivity.partialKw, 2) + " kW. " + (result.sensitivity.note || "");
+    }
+    if (result.interfaceSensitivity) {
+      total += " " + result.interfaceSensitivity.map(function (scenario) {
+        return "Interface " + scenario.interfaceC + " °C calculated-surface sum " + (scenario.partialKw == null ? "Unavailable" : fmt(scenario.partialKw, 2) + " kW") + ". " + scenario.note;
+      }).join(" ");
     }
 
     const surfaceRows = (result.surfaces || []).map(function (row) {
@@ -267,14 +277,20 @@
     let summary = "";
     if (comparison.winners.length && comparison.totalMax != null) {
       summary += "<p><strong>Highest total heat loss: " + escapeHtml(comparison.winners.join(", ")) + "</strong></p>";
+      if (comparison.winners.indexOf("Tallow") >= 0) summary += "<p>The tallow figure is the reference interface scenario at 45 °C, including the deck radiative upper bound. It is not a verified O-SB result.</p>";
       summary += "<p>" + escapeHtml(fmtFixed(HeatLossEngine.kcalPerHour(comparison.totalMax), 0)) + " kcal/h · " + escapeHtml(fmtFixed(comparison.totalMax, 2)) + " kW</p>";
     } else {
       summary += "<p>No cargo has a total heat loss.</p>";
     }
     const tallowRow = comparison.rows.find(function (row) { return row.cargoId === "tallow"; });
     if (tallowRow) {
-      summary += "<p><strong>Tallow method.</strong> Cavalcanti 2008 O-SB density Table 37 and dynamic viscosity Table 16. Newtonian reference only from 50 to 80 °C. Specific heat is CHRIS, not O-SB. Conductivity is ASHRAE melted beef fat, not O-SB. Sensitivity uses the Smanalieva cow visceral fat viscosity. The two viscosities are not exact upper and lower bounds for all tallow types.</p>";
-      summary += "<p>Tallow main calculated-surface sum " + escapeHtml(tallowRow.partialKw == null ? "Unavailable" : fmtFixed(tallowRow.partialKw, 2) + " kW") + ". Sensitivity calculated-surface sum " + escapeHtml(tallowRow.sensitivityPartialKw == null ? "Unavailable" : fmtFixed(tallowRow.sensitivityPartialKw, 2) + " kW") + ". " + escapeHtml(tallowRow.totalAvailable ? "Tank total " + fmtFixed(tallowRow.totalKw, 2) + " kW." : "No verified tank total.") + "</p>";
+      summary += "<p><strong>Tallow method.</strong> Cavalcanti 2008 O-SB density Table 37 and dynamic viscosity Table 16. Newtonian reference only from 50 to 80 °C. Specific heat is CHRIS, not O-SB. Liquid conductivity is ASHRAE melted beef fat, not O-SB. Solid-layer conductivity 0.181 W/(m·K) was not measured on O-SB. Aktay 0.2014 W/(m·K) is a comparison value only. Sensitivity uses the Smanalieva cow visceral fat viscosity. The two viscosities are not exact upper and lower bounds for all tallow types. The reference interface is 45 °C. Deck radiation uses εcargo = 1 as an upper bound, not as a measured tallow emissivity.</p>";
+      summary += "<p>Tallow reference calculated-surface sum " + escapeHtml(tallowRow.partialKw == null ? "Unavailable" : fmtFixed(tallowRow.partialKw, 2) + " kW") + ". Deck radiative upper bound " + escapeHtml(tallowRow.radiativeUpperBoundKw == null ? "Unavailable" : fmtFixed(tallowRow.radiativeUpperBoundKw, 2) + " kW") + ". Sensitivity calculated-surface sum " + escapeHtml(tallowRow.sensitivityPartialKw == null ? "Unavailable" : fmtFixed(tallowRow.sensitivityPartialKw, 2) + " kW") + ". " + escapeHtml(tallowRow.totalAvailable ? "Reference tank total " + fmtFixed(tallowRow.totalKw, 2) + " kW. This is not a verified O-SB result." : "No verified tank total.") + "</p>";
+      if (tallowRow.interfaceSensitivity) {
+        summary += "<p>" + tallowRow.interfaceSensitivity.map(function (scenario) {
+          return "Interface " + scenario.interfaceC + " °C: " + (scenario.partialKw == null ? "Unavailable" : fmtFixed(scenario.partialKw, 2) + " kW") + ". " + scenario.note;
+        }).join(" ") + "</p>";
+      }
     }
     if (comparison.unavailable.length) {
       summary += "<p>Some cargoes have no total. The highest values are based on the available results.</p><ul>"
@@ -296,10 +312,11 @@
       return "<tr><th>" + escapeHtml(row.label) + "<br>" + escapeHtml(temp) + "</th>"
         + row.surfaces.map(function (surface, index) {
           const html = cell(surface.available, surface.qKw, comparison.surfaceMax[index]);
-          return row.cargoId === "tallow" && surface.available ? html.replace("</td>", "<br>Provisional</td>") : html;
+          if (row.cargoId === "tallow" && surface.available && surface.id === "deck") return html.replace("</td>", "<br>Radiative upper bound<br>εcargo = 1</td>");
+          return row.cargoId === "tallow" && surface.available ? html.replace("</td>", "<br>Reference scenario<br>Provisional</td>") : html;
         }).join("")
-        + (row.cargoId === "tallow" && !row.totalAvailable && Number.isFinite(row.partialKw)
-          ? "<td>Main partial " + escapeHtml(fmtFixed(row.partialKw, 2)) + " kW<br>Sensitivity partial " + escapeHtml(Number.isFinite(row.sensitivityPartialKw) ? fmtFixed(row.sensitivityPartialKw, 2) + " kW" : "Unavailable") + "<br>No verified tank total<br>Provisional</td>"
+        + (row.cargoId === "tallow"
+          ? "<td>Reference " + escapeHtml(Number.isFinite(row.partialKw) ? fmtFixed(row.partialKw, 2) + " kW" : "Unavailable") + "<br>Upper-bound deck " + escapeHtml(Number.isFinite(row.radiativeUpperBoundKw) ? fmtFixed(row.radiativeUpperBoundKw, 2) + " kW" : "Unavailable") + "<br>Sensitivity partial " + escapeHtml(Number.isFinite(row.sensitivityPartialKw) ? fmtFixed(row.sensitivityPartialKw, 2) + " kW" : "Unavailable") + "<br>Not a verified O-SB result</td>"
           : cell(row.totalAvailable, row.totalKw, comparison.totalMax))
         + "</tr>";
     }).join("");
