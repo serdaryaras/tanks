@@ -126,10 +126,32 @@ const tallow = context.HeatLossEngine.calculate({
   lambdaSteel: 52,
   coilDistanceMm: 200
 });
-assert(tallow.complete === false, "tallow must stay blocked while Newtonian viscosity is missing");
-assert(tallow.totalKw == null, "a blocked cargo must not invent a tank total");
-assert(tallow.missing.join(" ").indexOf("viscosity") >= 0, "tallow must name the missing viscosity");
-assert(String(tallow.reason).indexOf("viscosity") >= 0, "a cargo that cannot be calculated must write the actual stop reason");
+assert(Math.abs(context.HeatLossCargoes.tallowDensity(55) - 876.5) < 1e-9, "O-SB density at 55 °C must be the Table 37 linear value 876.5 kg/m3");
+assert(Math.abs(context.HeatLossCargoes.tallowMuOsB(55) - 0.016203) < 5e-7, "O-SB dynamic viscosity at 55 °C must match ln(mu) versus 1/T interpolation of Table 16");
+assert(Math.abs(context.HeatLossCargoes.tallowMuSmanalieva(55) - 0.0244) < 5e-5, "sensitivity viscosity at 55 °C must follow the Smanalieva cow-fat Arrhenius relation");
+const tallowUnload = context.HeatLossEngine.calculate({
+  model: model,
+  draft: 4.5,
+  tAir: 15,
+  tSea: 10,
+  tFwd: 15,
+  tAft: 15,
+  windSpeed: 5,
+  shipSpeed: 1.5,
+  cargoId: "tallow",
+  tCargo: 55,
+  fill: 0.98,
+  emissivity: 0.9,
+  salinity: 35,
+  lambdaSteel: 52,
+  coilDistanceMm: 200
+});
+assert(tallowUnload.surfaces.length > 0, "tallow must produce surface rows instead of a whole-row stop");
+assert(tallowUnload.surfaces.some(function (row) { return row.status === "calculated" && row.qKw > 0; }), "at least one tallow surface must calculate when O-SB properties cover the film temperature");
+assert(tallowUnload.sensitivity && Number.isFinite(tallowUnload.sensitivity.mu55), "tallow must report the sensitivity viscosity");
+assert(Math.abs(tallowUnload.sensitivity.mu55 - 0.0244) < 5e-5, "the sensitivity result must use the Smanalieva viscosity near 0.0244 Pa·s at 55 °C");
+assert(tallow.surfaces.length > 0, "tallow at 45 °C must still list surfaces instead of stopping the whole row");
+assert(tallow.totalKw == null, "tallow at 45 °C must not invent a tank total while liquid O-SB properties are outside 50–80 °C");
 assert(String(tallow.reason).indexOf("A method step is missing or a surface stopped") < 0, "a blocked cargo must not use the generic stopped sentence");
 
 const glycerol = context.HeatLossEngine.calculate({
@@ -381,7 +403,11 @@ comparison.rows.forEach(function (row) {
 const molassesRow = comparison.rows.find(function (row) { return row.cargoId === "molasses"; });
 assert(molassesRow && !molassesRow.totalAvailable && molassesRow.reasons.join(" ").indexOf("type and Brix") >= 0, "molasses without type and Brix must be unavailable and must say type and Brix are required");
 const tallowRow = comparison.rows.find(function (row) { return row.cargoId === "tallow"; });
-assert(tallowRow && !tallowRow.totalAvailable && tallowRow.totalKw == null, "a stopped cargo must not be given a zero total");
+assert(tallowRow && tallowRow.surfaces.some(function (surface) { return surface.available; }), "the tallow comparison row must show a calculated surface");
+assert(tallowRow && Number.isFinite(tallowRow.partialKw) && tallowRow.partialKw > 0, "the tallow comparison must show the main calculated-surface heat loss");
+assert(tallowRow && Number.isFinite(tallowRow.sensitivityPartialKw) && tallowRow.sensitivityPartialKw > 0, "the tallow comparison must show the sensitivity heat loss");
+assert(tallowRow && Math.abs(tallowRow.partialKw - tallowRow.sensitivityPartialKw) > 0.05, "the sensitivity viscosity must change the tallow heat loss");
+if (!tallowRow.totalAvailable) assert(tallowRow.totalKw == null, "a stopped tallow total must not be given as zero");
 assert(comparison.rows.some(function (row) { return row.surfaces.some(function (surface) { return !surface.available; }); }), "a stopped surface must stay unavailable");
 
 const heatUpEmpty = context.HeatLossEngine.heatUp({
@@ -434,7 +460,8 @@ const heatUpBoiler = context.HeatLossEngine.heatUp({
 });
 assert(heatUpBoiler.rows.length === 11, "the heat-up calculation must still include all 11 cargoes");
 const tallowHeat = heatUpBoiler.rows.find(function (row) { return row.cargoId === "tallow"; });
-assert(tallowHeat && tallowHeat.heatUpAvailable === false && tallowHeat.hours == null && tallowHeat.hours !== 0, "a stopped cargo must not be given a zero heat-up time");
+assert(tallowHeat && tallowHeat.heatUpAvailable === false && tallowHeat.hours == null && tallowHeat.hours !== 0, "tallow heat-up must stay unavailable while the carriage temperature is outside the O-SB liquid range");
+assert(String(tallowHeat.voyageReason + tallowHeat.latentNote).indexOf("50") >= 0, "tallow heat-up must name the liquid-range limit");
 const crudeHeat = heatUpBoiler.rows.find(function (row) { return row.cargoId === "crude-oil"; });
 assert(crudeHeat && crudeHeat.voyageAvailable === true && crudeHeat.massKg > 0 && crudeHeat.cp > 0, "crude oil heat-up must show voyage loss, mass, and specific heat when the voyage calculation finishes");
 if (crudeHeat.spareKw > 0) assert(crudeHeat.heatUpAvailable === true && crudeHeat.hours > 0, "crude oil must receive a heat-up time when spare power covers the voyage loss");

@@ -246,7 +246,7 @@
       nu: propsBulk.nu,
       pr: propsBulk.pr
     }, dT, L);
-    if (raBulk > 1e4 && raBulk < 1e9 && propsBulk.nu > 0 && propsWall.nu > 0) {
+    if (propsWall && raBulk > 1e4 && raBulk < 1e9 && propsBulk.nu > 0 && propsWall.nu > 0) {
       const nu = 0.662 * Math.pow(raBulk, 0.25) * Math.pow(propsBulk.nu / propsWall.nu, 0.21);
       return {
         ok: true, h: nu * propsFilm.lambda / L, nu: nu, ra: raBulk,
@@ -402,9 +402,14 @@
     const wall = Cargoes.propertiesAt(id, tWall, overrides);
     if (!film.ok) return film;
     if (!bulk.ok) return bulk;
-    if (!wall.ok) return wall;
     film.pr = film.mu * film.cp / film.lambda;
     bulk.pr = bulk.mu * bulk.cp / bulk.lambda;
+    if (!wall.ok) {
+      if (id === "tallow") {
+        return { ok: true, film: film, bulk: bulk, wall: null, wallReason: wall.reason || (wall.missing && wall.missing.join(", ")) };
+      }
+      return wall;
+    }
     wall.pr = wall.mu * wall.cp / wall.lambda;
     return { ok: true, film: film, bulk: bulk, wall: wall };
   }
@@ -546,7 +551,7 @@
   }
 
   function solveSeries(args) {
-    let tInner = 0.5 * (args.tHot + args.tCold);
+    let tInner = args.tInnerStart != null ? args.tInnerStart : 0.5 * (args.tHot + args.tCold);
     let tOuter = 0.5 * (args.tHot + args.tCold);
     let last = null;
     for (let i = 0; i < 50; i += 1) {
@@ -606,6 +611,15 @@
     if (!phase) return null;
     if (phase.sfcUntabulated) {
       return phase.finding + " Inner wall " + Number(tWall).toFixed(2) + " °C, cargo " + Number(tCargo).toFixed(2) + " °C. This surface was stopped. Missing: tabulated solid-fat fraction at these temperatures, solid-layer thickness, and solid conductivity.";
+    }
+    if (phase.solidObservedAtOrBelow != null && phase.liquidPresentedAtOrAbove != null) {
+      if (tWall <= phase.solidObservedAtOrBelow) {
+        return "A solid layer is indicated on this surface because the inner wall " + Number(tWall).toFixed(2) + " °C is at or below the Cavalcanti Table 37 solid observation 40 °C for O-SB. Solid-layer thickness was not sourced. Solid conductivity for this O-SB layer was not sourced. ASHRAE beef-fat rows at 2 °C and −9 °C were not adopted as that conductivity. The liquid-only result was not reported as the surface heat loss. This surface is Unavailable.";
+      }
+      if (tWall < phase.liquidPresentedAtOrAbove) {
+        return "Inner wall " + Number(tWall).toFixed(2) + " °C is between the Cavalcanti O-SB solid observation 40 °C and the Table 16 minimum liquid temperature 50 °C. The phase state of O-SB in that interval was not printed. 50 °C is not a freezing temperature. Solid-layer thickness and solid conductivity were not sourced. This surface is Unavailable.";
+      }
+      return null;
     }
     if (phase.solidBelow == null) return null;
     if (!(tCargo > phase.solidBelow)) {
@@ -754,11 +768,11 @@
     }
 
     const bulkProps = Cargoes.propertiesAt(cargoId, tCargo, overrides);
-    if (!bulkProps.ok) {
+    if (!bulkProps.ok && cargoId !== "tallow") {
       const why = (bulkProps.missing && bulkProps.missing.join(", ")) || bulkProps.reason || "cargo properties";
       return blockedResult("Cargo properties could not be evaluated: " + why + ".");
     }
-    if (phase && !phase.sfcUntabulated && phase.solidBelow != null && !(tCargo > phase.solidBelow) && (phase.kind === "solid fat" || phase.kind === "freezing")) {
+    if (cargoId !== "tallow" && phase && !phase.sfcUntabulated && phase.solidBelow != null && !(tCargo > phase.solidBelow) && (phase.kind === "solid fat" || phase.kind === "freezing")) {
       return blockedResult("Cargo temperature is not above the sourced " + phase.solidBelowName + ". " + phase.finding);
     }
 
@@ -781,12 +795,18 @@
       const film = cargoVerticalFilm(packed.bulk, packed.film, packed.wall, tCargo - tWall, length);
       if (!film.ok) return film;
       film.evalT = tFilm;
+      const gr = film.ra && packed.film.pr ? film.ra / packed.film.pr : null;
       film.propsText = [
         propLine(packed.film, tFilm, "Cargo film properties"),
         propLine(packed.bulk, tCargo, "Cargo bulk properties"),
-        propLine(packed.wall, tWall, "Cargo wall properties"),
-        packed.film.source || (packed.film.notes && packed.film.notes[0]) || ""
+        packed.wall ? propLine(packed.wall, tWall, "Cargo wall properties") : ("Wall properties were not evaluated. " + (packed.wallReason || "")),
+        gr != null && Number.isFinite(gr) ? ("Gr " + gr.toExponential(3) + ", Pr " + Number(packed.film.pr).toPrecision(4) + ", Ra " + Number(film.ra).toExponential(3) + ", Nu " + Number(film.nu).toPrecision(4)) : "",
+        packed.film.source || (packed.film.notes && packed.film.notes.join(" ")) || ""
       ].filter(Boolean).join(". ");
+      if (cargoId === "tallow") {
+        film.provisional = true;
+        film.source = (film.source || "") + " Tallow reference calculation. " + ((packed.film.notes && packed.film.notes.join(" ")) || "");
+      }
       return film;
     }
 
@@ -990,10 +1010,16 @@
         row.phase = phase.finding;
       } else if (phase && phase.kind === "wax") {
         row.phase = "Inner wall " + row.tInner.toFixed(2) + " °C is above the sourced pour point. Wax appearance temperature was not found. Pour point is not WAT, so absence of a wax layer is not claimed. A solid layer was not applied because its thickness was not sourced.";
+      } else if (phase && phase.liquidPresentedAtOrAbove != null) {
+        row.phase = "No solid layer was applied. Inner wall " + row.tInner.toFixed(2) + " °C is at or above the Cavalcanti Table 16 minimum liquid temperature 50 °C of O-SB. 50 °C is not a freezing temperature.";
       } else if (phase && phase.solidBelow != null) {
         row.phase = "No solid layer on this surface. Inner wall " + row.tInner.toFixed(2) + " °C is not below " + phase.solidBelowName + ".";
       } else if (phase) {
         row.phase = phase.finding;
+      }
+      if (cargoId === "tallow" && row.status === "calculated") {
+        row.provisional = true;
+        row.reason = (row.reason ? row.reason + " " : "") + "Provisional tallow reference result. Specific heat is the CHRIS 0.478 Btu/lb-°F figure printed for 190–260 °F, not an O-SB measurement at this film temperature. Conductivity is the ASHRAE melted-beef-fat 0.190 W/(m·K) figure printed at 35 °C, not an O-SB measurement. Newtonian viscosity is a reference pre-calculation only from 50 to 80 °C.";
       }
       return true;
     }
@@ -1006,6 +1032,7 @@
       const solved = solveSeries({
         tHot: tCargo,
         tCold: wet ? tSea : tAir,
+        tInnerStart: cargoId === "tallow" && tCargo >= 50 && tCargo <= 80 ? Math.max(50, tCargo - 0.5) : null,
         tIn: tInSide,
         tOut: tOutSide,
         lambdaSteel: lambdaSteel,
@@ -1076,7 +1103,11 @@
       addSurface({ id: "bottom", label: "Bottom", area: areas.bottom.area, qKw: null, status: "stopped", reason: "Distance under the bottom heating coil is missing. TNO 86 M printed p. 9 takes the stagnant layer as about 3/4 of the coil-to-bottom distance." });
       allOk = false;
     } else {
-      const lambdaCargo = bulkProps.lambda;
+      const lambdaCargo = bulkProps && bulkProps.ok ? bulkProps.lambda : null;
+      if (!(lambdaCargo > 0)) {
+        addSurface({ id: "bottom", label: "Bottom", area: areas.bottom.area, qKw: null, status: "stopped", reason: "Bottom: cargo conductivity could not be evaluated at the cargo temperature. " + ((bulkProps && (bulkProps.reason || (bulkProps.missing && bulkProps.missing.join(", ")))) || "cargo properties") });
+        allOk = false;
+      } else {
       const solved = solveSeries({
         tHot: tCargo,
         tCold: areas.bottom.wet ? tSea : tAir,
@@ -1098,6 +1129,7 @@
         const row = { id: "bottom", label: "Bottom", area: areas.bottom.area, qKw: solved.qFlux * areas.bottom.area / 1000, U: solved.U, status: "calculated", tInner: solved.tInner, tOuter: solved.tOuter, sources: [solved.cargoSource, solved.outerSource, solved.gapNote], trace: solved.trace };
         allOk = finishSurface(row, solidLayerStop(phase, solved.tInner, tCargo)) && allOk;
         addSurface(row);
+      }
       }
     }
 
@@ -1138,6 +1170,7 @@
       const solved = solveSeries({
         tHot: tCargo,
         tCold: tComp,
+        tInnerStart: cargoId === "tallow" && tCargo >= 50 && tCargo <= 80 ? Math.max(50, tCargo - 0.5) : null,
         tIn: tBulk,
         tOut: 0,
         lambdaSteel: lambdaSteel,
@@ -1211,10 +1244,14 @@
     warnings.push("The cargo tank interior has no members, so no cargo-side fin effect was applied. Ordinary members in the wing tanks and double bottom were not given a separate fin multiplier. A shape factor and a fin model were not both added for the same contribution.");
     warnings.push("Painted-steel emissivity default 0.90 is from the BS 5422:2009 table reproduced by Rockwool: steel, black painted, 0.90. The same table gives paint, other colours 0.90, paint white 0.85, and paint black 0.95.");
     const stopped = surfaces.filter(function (row) { return row.status === "stopped"; });
-    const provisional = false;
+    const provisional = cargoId === "tallow" && surfaces.some(function (row) { return row.status === "calculated"; });
     if (!allOk) warnings.push("Some surfaces stopped, so a verified tank total is not given.");
+    if (cargoId === "tallow") {
+      warnings.push("Tallow method: Cavalcanti 2008 O-SB density Table 37 and dynamic viscosity Table 16, linear density and ln(mu) versus 1/T(K). Newtonian approximation is a reference pre-calculation only from 50 to 80 °C. Specific heat is CHRIS 0.478, not O-SB. Conductivity is ASHRAE melted beef fat 0.190 W/(m·K) at 35 °C, not O-SB. Sensitivity viscosity is the Smanalieva cow visceral fat relation from printed p. 29. The two viscosities are not exact upper and lower bounds for all tallow types.");
+      if (!(tCargo >= 50 && tCargo <= 80)) warnings.push("Cargo temperature " + tCargo + " °C is outside the Newtonian reference range 50–80 °C. Tallow surface results that need liquid O-SB properties are provisional or Unavailable.");
+    }
 
-    return {
+    const result = {
       ok: allOk,
       complete: allOk,
       cargoId: cargoId,
@@ -1235,6 +1272,22 @@
         return row.label + ": " + (row.reason || "stopped");
       }).join(" ")
     };
+    if (cargoId === "tallow" && !input.tallowSensitivity) {
+      const sensitivityOverrides = Object.assign({}, overrides, { tallowViscosity: "smanalieva" });
+      delete sensitivityOverrides.viscosityCs;
+      const sensitivity = calculate(Object.assign({}, input, { tallowSensitivity: true, overrides: sensitivityOverrides }));
+      result.sensitivity = {
+        totalKw: sensitivity.totalKw,
+        partialKw: sensitivity.partialKw,
+        complete: sensitivity.complete,
+        provisional: sensitivity.provisional,
+        reason: sensitivity.reason,
+        surfaces: sensitivity.surfaces,
+        mu55: Cargoes.tallowMuSmanalieva(55),
+        note: "Sensitivity heat loss uses the Smanalieva cow visceral fat viscosity and the Cavalcanti O-SB density. It is not an exact upper or lower bound for all tallow types."
+      };
+    }
+    return result;
   }
 
   const KCAL_J = 4186.8;
@@ -1375,6 +1428,12 @@
         totalAvailable: totalAvailable,
         totalKw: totalAvailable ? result.totalKw : null,
         totalKcalH: totalAvailable ? kcalPerHour(result.totalKw) : null,
+        partialKw: result.partialKw,
+        provisional: !!result.provisional,
+        sensitivityKw: result.sensitivity ? result.sensitivity.totalKw : null,
+        sensitivityPartialKw: result.sensitivity ? result.sensitivity.partialKw : null,
+        sensitivityComplete: result.sensitivity ? result.sensitivity.complete : false,
+        sensitivityNote: result.sensitivity ? result.sensitivity.note : "",
         reasons: reasons
       };
     });
@@ -1477,7 +1536,9 @@
         latentNote: "Latent heat was not included. A sourced latent heat for this cargo in this temperature interval was not applied."
       };
       if (cargo.id === "tallow") {
-        row.latentNote = "Latent heat was not included. Carriage 45 °C to unloading 55 °C crosses the Goodrum complete-melt temperature 54.4 °C, and a sourced latent heat for one named tallow sample was not opened.";
+        row.latentNote = "Latent heat was not included. Carriage " + carriage + " °C " + ((carriage >= 50 && carriage <= 80) ? "is inside the O-SB liquid table only if every film temperature is also inside 50–80 °C." : "is outside the O-SB liquid table 50–80 °C.") + " Cavalcanti Table 37 marks O-SB solid at 40 °C. A sourced latent heat for O-SB was not opened. Goodrum 54.4 °C is a Griffin-sample heating temperature at which complete melting was observed, not the O-SB solidification temperature.";
+        row.voyageProvisional = !!voyage.provisional;
+        row.sensitivityVoyageKw = voyage.sensitivity ? voyage.sensitivity.totalKw : null;
       }
       if (cargo.id === "palm-oil") {
         row.latentNote = "Latent heat was not included. MPOB TT No. 375 Table 1 still reports solid fat for the palm-oil SRM at 35 °C and 40 °C, and a sourced latent heat was not applied.";

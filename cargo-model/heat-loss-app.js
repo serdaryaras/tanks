@@ -122,6 +122,11 @@
     } else {
       bits.push("<p>No cargo has a total heat loss.</p>");
     }
+    const tallowRow = comparison.rows.find(function (row) { return row.cargoId === "tallow"; });
+    if (tallowRow) {
+      bits.push("<p><strong>Tallow method.</strong> Cavalcanti 2008, Bertin S.A. refined beef tallow O-SB: density Table 37, linear in temperature; dynamic viscosity Table 16, ln(μ) versus 1/T(K). Newtonian approximation is a reference pre-calculation only from 50 to 80 °C. Specific heat is NOAA CHRIS TLO 0.478 Btu/lb-°F, not an O-SB measurement. Conductivity is 2006 ASHRAE melted beef fat 0.190 W/(m·K) at 35 °C, not an O-SB measurement. Main viscosity at 55 °C is the O-SB interpolation. Sensitivity viscosity uses Smanalieva et al. 2019, printed p. 29, cow visceral fat 15 mPa·s at 70 °C and Ea 30.46 kJ/mol. These two viscosities are not exact upper and lower bounds for all tallow types.</p>");
+      bits.push("<p>Tallow at " + fmt(tallowRow.tCargo, 0) + " °C: main calculated-surface sum " + (Number.isFinite(tallowRow.partialKw) ? fmtFixed(tallowRow.partialKw, 2) + " kW" : "Unavailable") + (tallowRow.totalAvailable ? "; tank total " + fmtFixed(tallowRow.totalKw, 2) + " kW." : "; no verified tank total, because one or more surfaces are Unavailable.") + " Sensitivity calculated-surface sum " + (Number.isFinite(tallowRow.sensitivityPartialKw) ? fmtFixed(tallowRow.sensitivityPartialKw, 2) + " kW" : "Unavailable") + (tallowRow.sensitivityComplete ? "; sensitivity tank total " + fmtFixed(tallowRow.sensitivityKw, 2) + " kW." : ".") + " Calculated tallow surfaces are provisional.</p>");
+    }
     if (comparison.unavailable.length) {
       bits.push('<p class="warn">Some cargoes have no total. The highest values are based on the available results.</p>');
       bits.push("<ul>" + comparison.unavailable.map(function (row) {
@@ -135,8 +140,13 @@
     const body = "<tbody>" + comparison.rows.map(function (row) {
       const temp = Number.isFinite(row.tCargo) ? (fmt(row.tCargo, row.tCargo % 1 === 0 ? 0 : 1) + " °C" + (row.custom ? " (custom)" : "")) : "Temperature missing";
       return "<tr><th>" + row.label + '<span class="unit">' + temp + "</span></th>"
-        + row.surfaces.map(function (surface, index) { return heatCell(surface.available, surface.qKw, comparison.surfaceMax[index]); }).join("")
-        + heatCell(row.totalAvailable, row.totalKw, comparison.totalMax)
+        + row.surfaces.map(function (surface, index) {
+          const cell = heatCell(surface.available, surface.qKw, comparison.surfaceMax[index]);
+          return row.cargoId === "tallow" && surface.available ? cell.replace("</td>", "<div>Provisional</div></td>") : cell;
+        }).join("")
+        + (row.cargoId === "tallow" && !row.totalAvailable && Number.isFinite(row.partialKw)
+          ? '<td><div>Main partial ' + fmtFixed(row.partialKw, 2) + ' kW</div><div>Sensitivity partial ' + (Number.isFinite(row.sensitivityPartialKw) ? fmtFixed(row.sensitivityPartialKw, 2) + " kW" : "Unavailable") + '</div><div>No verified tank total</div><div>Provisional</div></td>'
+          : heatCell(row.totalAvailable, row.totalKw, comparison.totalMax))
         + "</tr>";
     }).join("") + "</tbody>";
     table.innerHTML = head + body;
@@ -159,6 +169,8 @@
       note.textContent = "Molasses voyage default 37 °C is provisional and editable. It is inside the Framo voyage range 35–38 °C (Framo Services, General guidelines for molasses discharge, pp. 1–2). 40 °C is the Framo maximum discharge temperature, not a minimum. Type and Brix are required. The Olbrich table is one beet sample at 78.4 Brix.";
     } else if (palm) {
       note.textContent = "Palm product is required. PORIM Bulletin 3, printed p. 23, Figure 3: slip points palm olein 23.0 °C, palm oil 35.9 °C, palm stearin 51.4 °C. A slip point is not complete melting. The palm-oil slip point is not applied to olein or stearin.";
+    } else if (cargoSelect.value === "tallow") {
+      note.textContent = "Tallow uses Cavalcanti 2008 O-SB density and dynamic viscosity from 50 to 80 °C. The program chooses the liquid path or the solid-layer path from the wall temperature. There is no formula picker. Results that use CHRIS specific heat or ASHRAE conductivity are provisional, because those values are not O-SB measurements at the film temperature.";
     } else {
       note.textContent = "";
     }
@@ -292,12 +304,15 @@
           : (result.reason || "Some surfaces stopped. Calculated surfaces are listed with their kW.");
       }
       if (result.complete) {
-        total.textContent = "Tank total: " + fmt(result.totalKw, 2) + " kW";
+        total.textContent = "Tank total: " + fmt(result.totalKw, 2) + " kW" + (result.provisional ? " (provisional)" : "");
       } else total.textContent = "No verified tank total. The partial sum of calculated surfaces is " + fmt(result.partialKw, 2) + " kW; stopped surfaces are Unavailable and are not included.";
+      if (result.sensitivity) {
+        total.textContent += " Sensitivity partial sum " + fmt(result.sensitivity.partialKw, 2) + " kW" + (result.sensitivity.complete ? ", sensitivity tank total " + fmt(result.sensitivity.totalKw, 2) + " kW." : ". ") + (result.sensitivity.note || "");
+      }
       table.innerHTML = "<thead><tr><th>Surface</th><th>Area m²</th><th>kW</th><th>Status</th></tr></thead><tbody>"
         + result.surfaces.map(function (row) {
           const q = row.status === "stopped" || !Number.isFinite(row.qKw) ? "Unavailable" : fmt(row.qKw, 2);
-          const note = row.reason ? row.status + ": " + row.reason : row.status;
+          const note = (row.provisional ? "provisional. " : "") + (row.reason ? row.status + ": " + row.reason : row.status);
           const phase = row.phase ? " " + row.phase : "";
           const trace = traceHtml(row);
           return "<tr><td>" + row.label + "</td><td>" + fmt(row.area, 1) + "</td><td>" + q + "</td><td>" + note + phase + (trace ? "<div class=\"trace\">" + trace + "</div>" : "") + "</td></tr>";
@@ -349,7 +364,7 @@
     const head = "<thead><tr><th>Cargo</th><th>Carriage (°C)</th><th>Unloading (°C)</th><th>Voyage heat loss</th><th>Spare power</th><th>Mass</th><th>Specific heat</th><th>Heat-up time</th></tr></thead>";
     const body = "<tbody>" + result.rows.map(function (row) {
       const voyage = row.voyageAvailable
-        ? (fmtFixed(row.voyageKcalH, 0) + " kcal/h · " + fmtFixed(row.voyageKw, 2) + " kW")
+        ? (fmtFixed(row.voyageKcalH, 0) + " kcal/h · " + fmtFixed(row.voyageKw, 2) + " kW" + (row.voyageProvisional ? " (provisional)" : "") + (row.sensitivityVoyageKw != null ? ". Sensitivity voyage heat loss " + fmtFixed(row.sensitivityVoyageKw, 2) + " kW." : ""))
         : ("Unavailable. " + row.voyageReason);
       const spare = row.spareKw == null ? "—" : (fmtFixed(row.spareKw, 2) + " kW. " + row.spareSource);
       const mass = row.massKg == null ? ("Unavailable. " + row.massReason) : (fmtFixed(row.massKg, 0) + " kg");

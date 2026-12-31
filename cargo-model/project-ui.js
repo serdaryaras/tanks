@@ -196,14 +196,17 @@
       const why = result.reason || ((result.missing && result.missing.length) ? ("Missing input or property: " + result.missing.join(", ") + ".") : "The cargo calculation stopped.");
       total = "No tank total is given. " + why;
     } else if (result.complete) {
-      total = "Tank total: " + fmt(result.totalKw, 2) + " kW";
+      total = "Tank total: " + fmt(result.totalKw, 2) + " kW" + (result.provisional ? " (provisional)" : "");
     } else {
       total = "No verified tank total. The partial sum of calculated surfaces is " + fmt(result.partialKw, 2) + " kW; stopped surfaces are Unavailable and are not included.";
+    }
+    if (result.sensitivity) {
+      total += " Sensitivity partial sum " + fmt(result.sensitivity.partialKw, 2) + " kW. " + (result.sensitivity.note || "");
     }
 
     const surfaceRows = (result.surfaces || []).map(function (row) {
       const q = row.status === "stopped" || !Number.isFinite(row.qKw) ? "Unavailable" : fmt(row.qKw, 2);
-      const note = row.reason ? row.status + ": " + row.reason : row.status;
+      const note = (row.provisional ? "provisional. " : "") + (row.reason ? row.status + ": " + row.reason : row.status);
       return "<tr><td>" + escapeHtml(row.label) + "</td><td>" + escapeHtml(fmt(row.area, 1)) + "</td><td>" + escapeHtml(q) + "</td><td>" + escapeHtml(note) + "</td></tr>";
     }).join("");
 
@@ -268,6 +271,11 @@
     } else {
       summary += "<p>No cargo has a total heat loss.</p>";
     }
+    const tallowRow = comparison.rows.find(function (row) { return row.cargoId === "tallow"; });
+    if (tallowRow) {
+      summary += "<p><strong>Tallow method.</strong> Cavalcanti 2008 O-SB density Table 37 and dynamic viscosity Table 16. Newtonian reference only from 50 to 80 °C. Specific heat is CHRIS, not O-SB. Conductivity is ASHRAE melted beef fat, not O-SB. Sensitivity uses the Smanalieva cow visceral fat viscosity. The two viscosities are not exact upper and lower bounds for all tallow types.</p>";
+      summary += "<p>Tallow main calculated-surface sum " + escapeHtml(tallowRow.partialKw == null ? "Unavailable" : fmtFixed(tallowRow.partialKw, 2) + " kW") + ". Sensitivity calculated-surface sum " + escapeHtml(tallowRow.sensitivityPartialKw == null ? "Unavailable" : fmtFixed(tallowRow.sensitivityPartialKw, 2) + " kW") + ". " + escapeHtml(tallowRow.totalAvailable ? "Tank total " + fmtFixed(tallowRow.totalKw, 2) + " kW." : "No verified tank total.") + "</p>";
+    }
     if (comparison.unavailable.length) {
       summary += "<p>Some cargoes have no total. The highest values are based on the available results.</p><ul>"
         + comparison.unavailable.map(function (row) {
@@ -286,8 +294,13 @@
     const body = comparison.rows.map(function (row) {
       const temp = Number.isFinite(row.tCargo) ? (fmt(row.tCargo, row.tCargo % 1 === 0 ? 0 : 1) + " °C" + (row.custom ? " (custom)" : "")) : "Temperature missing";
       return "<tr><th>" + escapeHtml(row.label) + "<br>" + escapeHtml(temp) + "</th>"
-        + row.surfaces.map(function (surface, index) { return cell(surface.available, surface.qKw, comparison.surfaceMax[index]); }).join("")
-        + cell(row.totalAvailable, row.totalKw, comparison.totalMax)
+        + row.surfaces.map(function (surface, index) {
+          const html = cell(surface.available, surface.qKw, comparison.surfaceMax[index]);
+          return row.cargoId === "tallow" && surface.available ? html.replace("</td>", "<br>Provisional</td>") : html;
+        }).join("")
+        + (row.cargoId === "tallow" && !row.totalAvailable && Number.isFinite(row.partialKw)
+          ? "<td>Main partial " + escapeHtml(fmtFixed(row.partialKw, 2)) + " kW<br>Sensitivity partial " + escapeHtml(Number.isFinite(row.sensitivityPartialKw) ? fmtFixed(row.sensitivityPartialKw, 2) + " kW" : "Unavailable") + "<br>No verified tank total<br>Provisional</td>"
+          : cell(row.totalAvailable, row.totalKw, comparison.totalMax))
         + "</tr>";
     }).join("");
     return "<h2>Comparison of all cargoes</h2>" + summary
@@ -338,7 +351,7 @@
     });
     const head = "<tr><th>Cargo</th><th>Carriage (°C)</th><th>Unloading (°C)</th><th>Voyage heat loss</th><th>Spare power</th><th>Mass</th><th>Specific heat</th><th>Heat-up time</th></tr>";
     const body = result.rows.map(function (row) {
-      const voyage = row.voyageAvailable ? (fmtFixed(row.voyageKcalH, 0) + " kcal/h · " + fmtFixed(row.voyageKw, 2) + " kW") : ("Unavailable. " + row.voyageReason);
+      const voyage = row.voyageAvailable ? (fmtFixed(row.voyageKcalH, 0) + " kcal/h · " + fmtFixed(row.voyageKw, 2) + " kW" + (row.voyageProvisional ? " (provisional)" : "") + (row.sensitivityVoyageKw != null ? ". Sensitivity voyage heat loss " + fmtFixed(row.sensitivityVoyageKw, 2) + " kW." : "")) : ("Unavailable. " + row.voyageReason);
       const spare = row.spareKw == null ? "—" : (fmtFixed(row.spareKw, 2) + " kW. " + row.spareSource);
       const mass = row.massKg == null ? ("Unavailable. " + row.massReason) : (fmtFixed(row.massKg, 0) + " kg");
       const cp = row.cp == null ? "Unavailable" : (fmt(row.cp, 1) + " J/kg·K. " + row.cpSource);

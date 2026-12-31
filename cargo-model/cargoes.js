@@ -157,9 +157,11 @@
   const PHASE = {
     tallow: {
       kind: "solid fat",
-      finding: "Goodrum, Geller and Adams, Biomass and Bioenergy 24 (2003): beef tallow from Griffin Industries is completely melted at 54.4 °C; the solid–liquid transition begins about 40–48 °C. The same paper gives a shear-thinning power law, measured at shear rates 0.65–32.34 s−1, and density only as Figure 1, without a printed density table. No tank shear rate was sourced, so the power law was not converted to a Newtonian viscosity. NOAA CHRIS TLO, June 1999, names tallow and gives saturated liquid density 53.060 lb/ft3 from 175 to 240 °F, which is flat and does not cover the carriage or unloading temperatures, and viscosity 16.500 cP only at 212 °F. That CHRIS density was not used as a density-versus-temperature curve. The Dupps Company sheet Approximate Densities of Commercial Fats was opened; it is not identified as one named tallow sample, so those densities were not adopted. Sambuc and Reymond capillary viscosities, as printed in the Boehme FPRF digest, give crude rendered beef tallow A 24.9 cS at 56 °C and 19.2 cS at 66 °C; density of that same sample was not in the opened digest, and 45 °C is outside those points. DGF titer for tallow is 41–44 °C. These are not the same quantity. Default voyage temperature 45 °C is below complete melt.",
-      solidBelow: 54.4,
-      solidBelowName: "complete-melt temperature 54.4 °C (Goodrum et al.)",
+      finding: "Cavalcanti 2008, O-SB: Table 37 printed p. 60 marks 20, 30 and 40 °C as solid, and Table 16 printed p. 45 states that 50 °C is the minimum temperature at which this beef-tallow fat presented itself as liquid. 50 °C is not a freezing temperature, a titer, or a complete-melt temperature. Goodrum, Geller and Adams, Biomass and Bioenergy 24 (2003), opened ScienceDirect section snippets: Griffin Industries beef fat was heated to 54.4 °C and 71.1 °C, and both temperatures resulted in complete melting; the solid–liquid transition begins around 40–48 °C and the fats are completely liquid at approximately 50 °C. Complete melt, titer, and freezing point are not the same quantity. 54.4 °C is a heating temperature at which complete melting was observed for that Griffin sample, not an O-SB solidification temperature. NOAA CHRIS TLO, June 1999, section 9.4, gives freezing point 35–45 °F = 2–7 °C for generic tallow; that freezing point was not applied to O-SB. No single O-SB solidification temperature was printed. Solid-layer thickness was not sourced. ASHRAE Table 5 also prints beef fat 0.217 W/(m·K) at 2 °C and 0.287 W/(m·K) at −9 °C, 89% fat, Lentz (1961); those rows were not adopted as an O-SB solid-layer conductivity. If a wall is at or below the printed solid observation 40 °C, a solid layer is indicated and the surface stays Unavailable because thickness and solid conductivity were not sourced. If a wall is at or above 50 °C, the liquid path is used and no solid layer is applied. Between 40 and 50 °C the O-SB phase state was not printed.",
+      solidBelow: null,
+      solidBelowName: "no single O-SB solidification temperature was printed",
+      solidObservedAtOrBelow: 40,
+      liquidPresentedAtOrAbove: 50,
       thickness: null,
       solidLambda: null
     },
@@ -339,12 +341,122 @@
     return { ok: true, rho: rho, mu: mu / 1000, beta: beta, source: table.source };
   }
 
+  // Cavalcanti 2008, Bertin S.A. refined beef tallow O-SB.
+  // Table 37, printed p. 60: liquid density g/cm3. The 20, 30 and 40 °C cells are dashes, footnote "O-SB em estado sólido".
+  // Table 16, printed p. 45: Ostwald K x 10^2 (Pa.s), n = 1.00. For n = 1 the thesis states eta_a = K = mu.
+  // Table 16 footnote: 50.00 °C is the minimum temperature at which this beef-tallow fat presented itself as liquid. That 50 °C is not a freezing temperature.
+  const TALLOW_DENSITY = [
+    { t: 50, rho: 880 },
+    { t: 60, rho: 873 },
+    { t: 70, rho: 866 },
+    { t: 80, rho: 860 }
+  ];
+  const TALLOW_MU = [
+    { t: 50, mu: 0.0187 },
+    { t: 60, mu: 0.0141 },
+    { t: 70, mu: 0.0109 },
+    { t: 80, mu: 0.0087 }
+  ];
+  const TALLOW_T_MIN = 50;
+  const TALLOW_T_MAX = 80;
+  const SMANALIEVA_MU70 = 0.015;
+  const SMANALIEVA_EA = 30460;
+  const SMANALIEVA_R = 8.31;
+  const SMANALIEVA_T_MIN = 40;
+  const SMANALIEVA_T_MAX = 70;
+
+  function tallowDensity(t) {
+    if (t < TALLOW_T_MIN || t > TALLOW_T_MAX) return null;
+    for (let i = 0; i < TALLOW_DENSITY.length - 1; i += 1) {
+      const a = TALLOW_DENSITY[i];
+      const b = TALLOW_DENSITY[i + 1];
+      if (t >= a.t && t <= b.t) return lerp(t, a.t, b.t, a.rho, b.rho);
+    }
+    return TALLOW_DENSITY[TALLOW_DENSITY.length - 1].rho;
+  }
+
+  function tallowBeta(t) {
+    if (t < TALLOW_T_MIN || t > TALLOW_T_MAX) return null;
+    let i = 0;
+    if (t >= TALLOW_DENSITY[TALLOW_DENSITY.length - 1].t) i = TALLOW_DENSITY.length - 2;
+    else {
+      for (let k = 0; k < TALLOW_DENSITY.length - 1; k += 1) {
+        if (t >= TALLOW_DENSITY[k].t && t <= TALLOW_DENSITY[k + 1].t) { i = k; break; }
+      }
+    }
+    const a = TALLOW_DENSITY[i];
+    const b = TALLOW_DENSITY[i + 1];
+    const rho = tallowDensity(t);
+    if (!(rho > 0) || b.t === a.t) return null;
+    return -(b.rho - a.rho) / (rho * (b.t - a.t));
+  }
+
+  function tallowMuOsB(t) {
+    if (t < TALLOW_T_MIN || t > TALLOW_T_MAX) return null;
+    for (let i = 0; i < TALLOW_MU.length - 1; i += 1) {
+      const a = TALLOW_MU[i];
+      const b = TALLOW_MU[i + 1];
+      if (t >= a.t && t <= b.t) {
+        const x = 1 / (t + 273.15);
+        const x0 = 1 / (a.t + 273.15);
+        const x1 = 1 / (b.t + 273.15);
+        const lnMu = Math.log(a.mu) + (x - x0) / (x1 - x0) * (Math.log(b.mu) - Math.log(a.mu));
+        return Math.exp(lnMu);
+      }
+    }
+    return TALLOW_MU[TALLOW_MU.length - 1].mu;
+  }
+
+  function tallowMuSmanalieva(t) {
+    if (t < SMANALIEVA_T_MIN || t > SMANALIEVA_T_MAX) return null;
+    const tRef = 70 + 273.15;
+    const tk = t + 273.15;
+    return SMANALIEVA_MU70 * Math.exp((SMANALIEVA_EA / SMANALIEVA_R) * (1 / tk - 1 / tRef));
+  }
+
+  function tallowPropertiesAt(tC, extra) {
+    const sensitivity = extra && extra.tallowViscosity === "smanalieva";
+    const rho = tallowDensity(tC);
+    const beta = tallowBeta(tC);
+    const mu = sensitivity ? tallowMuSmanalieva(tC) : tallowMuOsB(tC);
+    if (!(rho > 0) || !(beta > 0) || !(mu > 0)) {
+      const limit = sensitivity
+        ? "Cavalcanti O-SB density is tabulated only from 50 to 80 °C, and the Smanalieva cow-fat Arrhenius relation is used only from 40 to 70 °C"
+        : "Cavalcanti O-SB liquid density and dynamic viscosity are tabulated only from 50 to 80 °C";
+      return {
+        ok: false,
+        missing: [limit + ". Temperature " + Number(tC).toFixed(2) + " °C is outside that range. The table was not extrapolated."],
+        reason: limit + ". Temperature " + Number(tC).toFixed(2) + " °C is outside that range. The table was not extrapolated."
+      };
+    }
+    const cp = CP_KCAL.tallow * 4186.8;
+    const lambda = LAMBDA_SI.tallow.value;
+    return {
+      ok: true,
+      rho: rho,
+      beta: beta,
+      cp: extra && extra.cp > 0 ? extra.cp : cp,
+      lambda: extra && extra.lambda > 0 ? extra.lambda : lambda,
+      nu: mu / rho,
+      mu: mu,
+      provisional: true,
+      notes: [
+        "Reference sample: Cavalcanti, Reologia de Biodiesel de Origens Diversas e das Misturas Diesel/Biodiesel, UFPE, March 2008, Bertin S.A. refined beef tallow O-SB.",
+        "Density: Table 37, printed p. 60, O-SB 0.880, 0.873, 0.866 and 0.860 g/cm3 at 50, 60, 70 and 80 °C. Linear in temperature. Thermal expansion is beta = -(rho_b - rho_a) / (rho (T_b - T_a)) from that linear density.",
+        "Dynamic viscosity: Table 16, printed p. 45, O-SB K x 10^2 = 1.87, 1.41, 1.09 and 0.87 Pa.s at 50, 60, 70 and 80 °C, n = 1.00. Printed p. 46 states that for a Newtonian fluid eta_a = K = mu. Interpolation is linear in ln(mu) versus 1/T(K). Table 45 kinematic viscosity was not mixed into this dynamic-viscosity curve.",
+        sensitivity
+          ? "Sensitivity viscosity: Smanalieva, Ozbekova, Kulmyrzaev and Fischer, Manas Journal of Engineering 7(1) (2019) 24-33, printed p. 29. Cow visceral fat, not O-SB: 15 ± 0.5 mPa·s at 70 °C and Ea, cow = 30.46 ± 0.5 kJ/mol. Arrhenius mu(T) = 0.015 exp((Ea/R)(1/T - 1/343.15)), R = 8.31 J/mol·K as printed on p. 26. O-SB density is kept. These two viscosities are not exact upper and lower bounds for all tallow types."
+          : "Main viscosity is the Cavalcanti O-SB Table 16 curve.",
+        "Specific heat is not an O-SB measurement. NOAA CHRIS TLO, June 1999, section 9.21: liquid heat capacity 0.478 Btu/lb-°F from 190 to 260 °F. The stored 0.478 kcal/kg°C is that figure. The CHRIS range does not cover 50–80 °C, so a result that uses it is provisional.",
+        "Thermal conductivity is not an O-SB measurement. 2006 ASHRAE Handbook—Refrigeration (SI), Chapter 9, Table 5, printed p. 9.13: Beef fat 0.190 W/(m·K) at 35 °C, water 0.0%, Poppendick et al. (1965-1966), melted 100% fat, density 0.81 g/cm3. The table note says values may have been averaged, interpolated, extrapolated, selected, or rounded. 35 °C is outside the O-SB liquid table, so a result that uses this conductivity is provisional.",
+        "Newtonian approximation is a reference pre-calculation only from 50 to 80 °C. Cavalcanti printed p. 45 states that the rheometer could not extend the measurements to a shear rate tending to zero. Low-shear uncertainty is shown by the separate Smanalieva viscosity calculation."
+      ]
+    };
+  }
+
   function blockedMissing(id) {
     if (id === "tallow") {
-      return [
-        "Newtonian viscosity versus temperature (Goodrum et al. give a shear-thinning power law, and no shear rate was sourced)",
-        "liquid density versus temperature for one named tallow sample"
-      ];
+      return [];
     }
     if (id === "fatty-acids") {
       return [
@@ -426,7 +538,7 @@
     }
     const missing = blockedMissing(id).slice();
     const mineral = !!MINERAL[id];
-    const tabulated = !!TABLES[id];
+    const tabulated = !!TABLES[id] || id === "tallow";
     if (!mineral && !tabulated && !(extra.rho > 0) && missing.indexOf("density") < 0 && !missing.some(function (item) { return item.indexOf("density") >= 0; })) {
       missing.push("density");
     }
@@ -448,6 +560,9 @@
     if (id === "molasses" || id === "palm-oil") {
       const gated = missingFor(id, extra);
       if (gated.length) return { ok: false, missing: gated, reason: gated.join("; ") };
+    }
+    if (id === "tallow" && !(extra.rho > 0 && extra.beta > 0 && extra.viscosityCs > 0)) {
+      return tallowPropertiesAt(tC, extra);
     }
     if (MINERAL[id] && !(extra.rho > 0 && extra.beta > 0 && extra.viscosityCs > 0)) {
       const p = mineralAt(id, tC);
@@ -597,7 +712,7 @@
   };
 
   const CP_SOURCE = {
-    tallow: { kcal: 0.478, source: "NOAA CHRIS TLO, June 1999, section 9.21: liquid heat capacity 0.478 Btu/lb-°F from 190 to 260 °F. The stored specific heat 0.478 kcal/kg°C is that CHRIS figure." },
+    tallow: { kcal: 0.478, source: "NOAA CHRIS TLO, June 1999, section 9.21: liquid heat capacity 0.478 Btu/lb-°F from 190 to 260 °F. This is not an O-SB measurement. The stored specific heat 0.478 kcal/kg°C is that CHRIS figure. The printed range does not cover 50–80 °C." },
     "palm-oil": { kcal: 0.480, source: "The stored palm-oil specific heat is 0.480 kcal/kg°C, already in the cargo data. MPOB Palm Oil Engineering Bulletin 106 datasheet gives crude palm oil 0.483 kcal/kg°C at 45 °C and 0.486 at 50 °C. That MPOB table was not substituted for the stored value." },
     "fatty-acids": { kcal: CP_KCAL["fatty-acids"], source: "The stored fatty-acid specific heat is the HeatlossTNO interpolation already in the cargo data. The blend stays unspecified, so this specific heat is not used to invent a heat-up mass." },
     glycerol: { kcal: CP_KCAL.glycerol, source: "The stored glycerol specific heat is 2.49 kJ/kg°C divided by 4.1868, already in the cargo data as the HeatlossTNO value." },
@@ -629,6 +744,10 @@
     TABLE_I_VISCOSITY_CS: TABLE_I_VISCOSITY_CS,
     temperatureOf: temperatureOf,
     specificHeatSource: specificHeatSource,
-    TNO_TABLE_I_MISSING: TNO_TABLE_I_MISSING
+    TNO_TABLE_I_MISSING: TNO_TABLE_I_MISSING,
+    tallowDensity: tallowDensity,
+    tallowMuOsB: tallowMuOsB,
+    tallowMuSmanalieva: tallowMuSmanalieva,
+    tallowBeta: tallowBeta
   };
 })(typeof window !== "undefined" ? window : globalThis);
